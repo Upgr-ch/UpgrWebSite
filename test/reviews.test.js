@@ -204,3 +204,57 @@ test('the Excel import route requires admin auth and imports the workbook', asyn
   assert.deepEqual(await response.json(), { total: 14, imported: 14, skipped: 0 });
   assert.equal(insertCount, 1);
 });
+
+test('changing a published review comment requires admin auth and matches the exact prior text', async (t) => {
+  const oldPassword = process.env.ADMIN_PAYMENT_LINKS_PASSWORD;
+  process.env.ADMIN_PAYMENT_LINKS_PASSWORD = 'test-only-password';
+  const prior = "Merci pour vos interventions. Ces cours furent très intéressants, autant personnellement que professionnellement. J'espère continuer ces cours tout au long de mon Bachelor à Win Sport School Genève.";
+  const replacement = "Merci pour vos interventions. Ce fut très intéressants, autant personnellement que professionnellement. J'espère continuer ces cours tout au long de mon Bachelor à Win Sport School Genève.";
+  const queries = [];
+  const client = {
+    async query(sql, params) {
+      queries.push({ sql, params });
+      if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rowCount: 0, rows: [] };
+      if (/^SELECT ctid/.test(sql)) return { rowCount: 1, rows: [{ row_ref: '(0,1)' }] };
+      if (/^UPDATE reviews/.test(sql)) return { rowCount: 1, rows: [{ prenom: 'Manèle S.', commentaire: replacement }] };
+      throw new Error(`Unexpected query: ${sql}`);
+    },
+    release() {},
+  };
+  const server = http.createServer((req, res) => {
+    handleReviewsRequest(req, res, {
+      connect: async () => client,
+    }).catch(() => res.writeHead(500).end());
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    if (oldPassword === undefined) delete process.env.ADMIN_PAYMENT_LINKS_PASSWORD;
+    else process.env.ADMIN_PAYMENT_LINKS_PASSWORD = oldPassword;
+    server.close();
+  });
+
+  const url = `http://127.0.0.1:${server.address().port}/admin/reviews/update-comment`;
+  const payload = { prenom: 'Manèle S.', oldComment: prior, newComment: replacement };
+  const denied = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  assert.equal(denied.status, 401);
+  assert.equal(queries.length, 0);
+
+  const auth = Buffer.from('admin:test-only-password').toString('base64');
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    ok: true,
+    review: { prenom: 'Manèle S.', commentaire: replacement },
+  });
+  assert.deepEqual(queries.find((query) => /^SELECT ctid/.test(query.sql)).params, ['Manèle S.', prior]);
+  assert.equal(queries.at(-1).sql, 'COMMIT');
+});

@@ -188,6 +188,52 @@ async function importReviews(db, buffer) {
   return { total: rows.length, imported: result.rowCount, skipped: rows.length - result.rowCount };
 }
 
+async function updateReviewComment(req, res, db) {
+  const body = await readJsonBody(req);
+  const prenom = String(body.prenom || '').trim();
+  const oldComment = String(body.oldComment || '');
+  const newComment = String(body.newComment || '').trim();
+  if (!prenom || prenom.length > 100 || !oldComment || !newComment || newComment.length > 2000) {
+    return sendJson(res, 400, { error: 'modification_invalide' });
+  }
+
+  const client = await db.connect();
+  let transactionOpen = false;
+  try {
+    await client.query('BEGIN');
+    transactionOpen = true;
+    const matches = await client.query(
+      'SELECT ctid::text AS row_ref FROM reviews WHERE prenom = $1 AND commentaire = $2 FOR UPDATE',
+      [prenom, oldComment],
+    );
+    if (matches.rowCount !== 1) {
+      await client.query('ROLLBACK');
+      transactionOpen = false;
+      return sendJson(res, matches.rowCount ? 409 : 404, {
+        error: matches.rowCount ? 'avis_ambigu' : 'avis_introuvable',
+      });
+    }
+
+    const updated = await client.query(
+      `UPDATE reviews SET commentaire = $2
+       WHERE ctid = $1::tid AND prenom = $3 AND commentaire = $4
+       RETURNING prenom, commentaire`,
+      [matches.rows[0].row_ref, newComment, prenom, oldComment],
+    );
+    if (updated.rowCount !== 1) throw new Error('avis_modifie_concurremment');
+    await client.query('COMMIT');
+    transactionOpen = false;
+    return sendJson(res, 200, { ok: true, review: updated.rows[0] });
+  } catch (error) {
+    if (transactionOpen) {
+      try { await client.query('ROLLBACK'); } catch {}
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function requestVerification(req, res, db) {
   if (process.env.REVIEW_EMAILS_ENABLED !== 'true' || !process.env.SYSTEMEIO_API_KEY) {
     return sendJson(res, 503, { error: 'verification_non_configuree' });
@@ -389,10 +435,19 @@ async function handleReviewsRequest(req, res, db) {
     }
   }
 
+  if (url.pathname === '/admin/reviews/update-comment' && req.method === 'POST') {
+    if (!authorized(req)) return sendJson(res, 401, { error: 'auth_requise' });
+    try { return await updateReviewComment(req, res, db); }
+    catch (error) {
+      console.error('Modification du commentaire impossible :', error.message);
+      return sendJson(res, 409, { error: 'modification_impossible' });
+    }
+  }
+
   if (url.pathname.startsWith('/api/reviews/') && req.method === 'POST') {
     return sendJson(res, 503, { error: 'fonctionnalite_non_configuree' });
   }
   return sendJson(res, 404, { error: 'route_introuvable' });
 }
 
-module.exports = { handleReviewsRequest, importReviews, parseWorkbook, requestVerification, submitReview, verifyToken };
+module.exports = { handleReviewsRequest, importReviews, parseWorkbook, requestVerification, submitReview, updateReviewComment, verifyToken };
