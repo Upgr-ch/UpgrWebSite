@@ -52,3 +52,6 @@ run = ["node", "serve.js"]
 [userenv.development]
 STRIPE_LINK_PACK_DECOUVERTE = "plink_1U7I4HH51BvzgbhuVmapbhHj"
 STRIPE_TEST_MODE = "true"
+
+[userenv.production]
+REVIEW_EMAILS_ENABLED = "true"
