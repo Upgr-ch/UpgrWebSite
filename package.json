@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "main": "serve.js",
   "dependencies": {
+    "busboy": "^1.6.0",
+    "exceljs": "^4.4.0",
     "pg": "^8.22.0",
     "stripe": "^14.0.0"
   }

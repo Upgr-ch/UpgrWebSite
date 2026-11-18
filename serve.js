@@ -2,6 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { Pool } = require('pg');
+const { handleReviewsRequest } = require('./reviews');
 
 const db = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
 
@@ -443,6 +444,17 @@ http.createServer((req, res) => {
       Location: `https://www.upgr.ch${requestUrl}`,
     });
     return res.end();
+  }
+
+  if (urlPath.startsWith('/api/reviews') || urlPath.startsWith('/admin/reviews')) {
+    handleReviewsRequest(req, res, db).catch((error) => {
+      console.error('Requête avis impossible :', error.message);
+      if (!res.headersSent) {
+        res.writeHead(500, { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'requete_indisponible' }));
+      }
+    });
+    return;
   }
 
   // ── Webhook Stripe ─────────────────────────────────────────────────────────
