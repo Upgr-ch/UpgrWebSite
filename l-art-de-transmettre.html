@@ -497,9 +497,10 @@
     .testimonial-name{color:var(--gold);font-size:.78rem;font-weight:600}
     .testimonial-role{color:var(--muted);font-size:.74rem;font-weight:300}
     .reviews-summary{display:flex;align-items:center;justify-content:space-between;gap:1rem;width:100%;box-sizing:border-box;margin:0 0 1.1rem;padding:1rem;border:1px solid var(--line);color:var(--gold)}
-    .reviews-summary strong{font-size:1.35rem}
-    .reviews-summary small{color:var(--muted)}
-    .reviews-summary .reviews-out-of{font-size:.9rem}
+    .reviews-rating{display:flex;align-items:baseline;gap:.18em;font-size:1.35rem;line-height:1;color:var(--gold)}
+    .reviews-rating strong,.reviews-rating .reviews-out-of,.reviews-rating .review-stars{font-size:inherit}
+    .reviews-rating strong{font-weight:700}
+    .reviews-summary small{color:var(--muted);font-size:1rem;line-height:1.7}
     .reviews-carousel{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.75rem}
     .reviews-track{display:flex;gap:1rem;overflow-x:auto;padding:.25rem .1rem 1rem;scroll-snap-type:x mandatory;scroll-behavior:smooth}
     .review-card{flex:0 0 min(82%,360px);min-height:220px;padding:1.25rem;border:1px solid rgba(245,224,144,.28);background:rgba(255,255,255,.018);scroll-snap-align:start}
@@ -698,7 +699,7 @@
         <h2 class="section-bridge-title" id="temoignages-heading">Ce qu'en pensent ceux qui l'ont vécu</h2>
       </div>
       <div class="reviews-summary" aria-live="polite">
-        <div><strong id="reviews-average">—</strong><span class="reviews-out-of">/5</span> <span class="review-stars" aria-hidden="true">★★★★★</span></div>
+        <div class="reviews-rating"><strong id="reviews-average">—</strong><span class="reviews-out-of">/5</span><span class="review-stars" aria-hidden="true">★★★★★</span></div>
         <small id="reviews-count">Note générale sur — avis</small>
       </div>
     </div>
