@@ -209,7 +209,7 @@ test('changing a published review comment requires admin auth and matches the ex
   const oldPassword = process.env.ADMIN_PAYMENT_LINKS_PASSWORD;
   process.env.ADMIN_PAYMENT_LINKS_PASSWORD = 'test-only-password';
   const prior = "Merci pour vos interventions. Ces cours furent très intéressants, autant personnellement que professionnellement. J'espère continuer ces cours tout au long de mon Bachelor à Win Sport School Genève.";
-  const replacement = "Merci pour vos interventions. Ce fut très intéressants, autant personnellement que professionnellement. J'espère continuer ces cours tout au long de mon Bachelor à Win Sport School Genève.";
+  const replacement = "Merci pour vos interventions. Ce fut très intéressant, autant personnellement que professionnellement. J'espère continuer ces cours tout au long de mon Bachelor à Win Sport School Genève.";
   const queries = [];
   const client = {
     async query(sql, params) {
