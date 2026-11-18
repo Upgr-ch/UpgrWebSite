@@ -75,7 +75,7 @@
       if (!response.ok) throw new Error('avis_indisponibles');
       const result = await response.json();
       average.textContent = Number(result.average).toFixed(1).replace('.', ',');
-      count.textContent = `${result.count} avis vérifiés`;
+      count.textContent = `Note générale sur ${result.count} avis`;
       track.replaceChildren(...result.reviews.map(renderReview));
       loadStatus.textContent = result.count ? '' : 'Les avis validés apparaîtront ici.';
     } catch {
