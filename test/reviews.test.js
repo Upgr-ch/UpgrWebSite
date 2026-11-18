@@ -40,6 +40,31 @@ test('import uses all eight official fields and ignores duplicate rows', async (
   assert.equal(parameters.length, 14 * 8);
 });
 
+test('public review response includes the global and three category scores', async () => {
+  const response = {};
+  const review = {
+    prenom: 'Test', secteur_activite: 'Formation', note_globale: '4.3',
+    note_interet: 4, note_accessibilite: 5, note_plaisir: 4,
+    date_publication: '2026-11-18', commentaire: 'Avis de test.',
+  };
+  const res = {
+    writeHead(status) { response.status = status; },
+    end(body) { response.body = JSON.parse(body); },
+  };
+  await handleReviewsRequest({ url: '/api/reviews', method: 'GET' }, res, {
+    async query(sql) {
+      return sql.includes('COUNT(*)')
+        ? { rows: [{ count: 1, average: '4.3' }] }
+        : { rows: [review] };
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.reviews[0].note_globale, '4.3');
+  assert.equal(response.body.reviews[0].note_interet, 4);
+  assert.equal(response.body.reviews[0].note_accessibilite, 5);
+  assert.equal(response.body.reviews[0].note_plaisir, 4);
+});
+
 test('verification stays closed until real email sending is explicitly enabled', async () => {
   const old = process.env.REVIEW_EMAILS_ENABLED;
   delete process.env.REVIEW_EMAILS_ENABLED;

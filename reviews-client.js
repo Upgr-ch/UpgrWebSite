@@ -17,10 +17,35 @@
     card.className = 'review-card';
     card.setAttribute('role', 'listitem');
 
-    const stars = document.createElement('div');
-    stars.className = 'review-stars';
-    stars.textContent = starLabel(review.note_globale);
-    stars.setAttribute('aria-label', `Note ${review.note_globale} sur 5`);
+    const scores = document.createElement('div');
+    scores.className = 'review-score-block';
+    scores.setAttribute('aria-label', 'Notes de cet avis');
+    [
+      ['Note globale', review.note_globale],
+      ['Intérêt', review.note_interet],
+      ['Accessibilité', review.note_accessibilite],
+      ['Plaisir', review.note_plaisir],
+    ].forEach(([label, score]) => {
+      const row = document.createElement('div');
+      row.className = `review-score${label === 'Note globale' ? ' review-score--overall' : ''}`;
+
+      const name = document.createElement('span');
+      name.className = 'review-score-label';
+      name.textContent = label;
+
+      const stars = document.createElement('span');
+      stars.className = 'review-score-stars';
+      stars.textContent = starLabel(score);
+      stars.setAttribute('aria-hidden', 'true');
+
+      const value = document.createElement('strong');
+      value.className = 'review-score-value';
+      const number = Number(score);
+      value.textContent = `${Number.isFinite(number) ? number.toLocaleString('fr-CH', { maximumFractionDigits: 1 }) : '—'}/5`;
+
+      row.append(name, stars, value);
+      scores.append(row);
+    });
 
     const comment = document.createElement('p');
     comment.textContent = review.commentaire;
@@ -40,7 +65,7 @@
       new Date(`${dateOnly}T12:00:00Z`),
     );
 
-    card.append(stars, comment, person, sector, date);
+    card.append(scores, comment, person, sector, date);
     return card;
   }
 
