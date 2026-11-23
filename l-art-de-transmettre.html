@@ -966,7 +966,7 @@
       <div class="form-wrap">
         <div>
           <h2>Pas prêt à décider maintenant&nbsp;? Restez informé(e).</h2>
-          <p class="form-intro">Saisissez votre email, cochez la case de consentement, puis cliquez sur « Rester informé » pour recevoir les prochaines informations sur la masterclass.</p>
+          <p class="form-intro">Saisissez votre email, cochez la case de consentement, puis cliquez sur « Restez informé(e) » pour recevoir les prochaines informations sur la masterclass.</p>
           <p class="form-disclaimer">Vous pouvez vous désinscrire à tout moment. Vos données ne sont ni revendues ni partagées.</p>
         </div>
         <form class="lead-form" id="transmission-form">
@@ -979,7 +979,7 @@
             <span>J’accepte que mon email soit utilisé pour recevoir des informations sur la masterclass.</span>
           </label>
           <label class="honeypot" aria-hidden="true">Site web<input name="website" tabindex="-1" autocomplete="off"/></label>
-          <button type="submit">Rester informé</button>
+          <button type="submit">Restez informé(e)</button>
           <p class="form-status" id="transmission-status" role="status" aria-live="polite"></p>
           <p class="form-note">Votre demande est traitée par UpGrade L&amp;D dans le respect de la <a href="/confidentialite">politique de confidentialité</a>.</p>
         </form>
@@ -1059,6 +1059,7 @@
           var email = form.elements.email;
           var consent = form.elements.consent;
           var button = form.querySelector('button[type="submit"]');
+          var buttonLabel = button.textContent;
           if (!email.reportValidity() || !consent.reportValidity()) return;
           button.disabled = true;
           button.textContent = 'Envoi en cours…';
@@ -1080,7 +1081,7 @@
             status.textContent = 'L’inscription est momentanément indisponible. Veuillez réessayer.';
           } finally {
             button.disabled = false;
-            button.textContent = 'Rester informé';
+            button.textContent = buttonLabel;
           }
         });
       });
