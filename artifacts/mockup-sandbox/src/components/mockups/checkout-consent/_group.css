@@ -1,0 +1,34 @@
+:root {
+  --upgrade-navy: #080f1e;
+  --upgrade-gold: #f5e090;
+  --upgrade-gold-deep: #b48c28;
+  --upgrade-white: rgba(255, 255, 255, 0.9);
+  --upgrade-muted: rgba(255, 255, 255, 0.68);
+  --upgrade-line: rgba(245, 224, 144, 0.16);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-width: 320px;
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--upgrade-navy);
+  color: #fff;
+  font-family: Raleway, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font: inherit;
+}
