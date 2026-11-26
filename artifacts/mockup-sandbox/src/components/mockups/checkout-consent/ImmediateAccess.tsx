@@ -6,7 +6,7 @@ export function ImmediateAccess() {
   const [checked, setChecked] = useState(false);
   const [notice, setNotice] = useState("");
   const [checkoutType, setCheckoutType] = useState("paiement en une fois");
-  const [isOpen, setIsOpen] = useState(true);
+  const [isOpen, setIsOpen] = useState(false);
 
   function openConsent(type: string) {
     setCheckoutType(type);
