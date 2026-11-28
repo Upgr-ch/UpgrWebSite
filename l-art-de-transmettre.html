@@ -316,9 +316,7 @@
     .hero-copy .hero-reassurance a{color:var(--gold);font-weight:400;text-decoration:underline;text-underline-offset:.12em;white-space:nowrap}
     .hero-reassurance-line{display:block}
     .hero+.section-before-bridge{padding-top:1.5rem;padding-bottom:1rem}
-    .hero-email-trigger{border:0;padding:0;background:transparent;color:var(--gold);font:inherit;font-weight:400;text-decoration:underline;text-underline-offset:.12em;white-space:nowrap;cursor:pointer}
-    .hero-lead-capture{margin:.55rem 0 1rem}
-    .hero-lead-capture[hidden]{display:none}
+    .hero-info-link{border:0;padding:0;background:transparent;color:var(--gold);font:inherit;font-weight:400;text-decoration:underline;text-underline-offset:.12em;white-space:nowrap;cursor:pointer}
     .hero-assistant-inline-links{display:flex;flex-direction:column;gap:.15rem;max-width:660px;margin:.35rem 0 .8rem;color:rgba(255,255,255,.68);font-size:.9rem;line-height:1.5}
     .hero-assistant-inline-links p{margin:0;color:inherit;font-size:inherit;font-style:normal;line-height:inherit}
     .hero-assistant-inline-links a{color:var(--gold);font-weight:400;text-decoration:underline;text-underline-offset:.12em;white-space:nowrap}
@@ -330,7 +328,7 @@
       .hero-copy{display:contents}
       .hero-intro{grid-column:1}
       .hero-art{grid-column:2;grid-row:1}
-      .hero-actions,.hero-copy .hero-reassurance,.hero-copy .hero-lead-capture,.hero-copy .hero-narrative{grid-column:1/-1}
+      .hero-actions,.hero-copy .hero-reassurance,.hero-copy .hero-narrative{grid-column:1/-1}
       .hero-copy .hero-narrative{max-width:none}
       .hero-copy .hero-narrative>p{font-size:clamp(.72rem,1.15vw,.95rem);white-space:nowrap}
     }
@@ -612,24 +610,8 @@
           </div>
         </div>
         <p class="hero-reassurance disclaimer">
-          <span class="hero-reassurance-line">Pas encore prêt ? <button class="hero-email-trigger" type="button" aria-expanded="false" aria-controls="hero-lead-capture">Rester informé</button> · Un projet business ? <a href="https://edouard-consultant.ch/?utm_source=upgr&utm_medium=hero&utm_campaign=art-de-transmettre&utm_content=essayez-edouard" target="_blank" rel="noopener">Découvrez Édouard</a></span>
+          <span class="hero-reassurance-line">Vous hésitez encore ? <a class="hero-info-link" href="#inscription">Recevoir les informations</a> · Un projet business ? <a href="https://edouard-consultant.ch/?utm_source=upgr&utm_medium=hero&utm_campaign=art-de-transmettre&utm_content=essayez-edouard" target="_blank" rel="noopener">Découvrez Édouard</a></span>
         </p>
-        <div class="hero-lead-capture" id="hero-lead-capture" hidden>
-          <form class="lead-form hero-lead-form">
-            <div class="field">
-              <label for="hero-transmission-email">Email</label>
-              <input id="hero-transmission-email" name="email" type="email" autocomplete="email" required/>
-            </div>
-            <label class="consent">
-              <input name="consent" type="checkbox" required/>
-              <span>J’accepte que mon email soit utilisé pour recevoir des informations sur la masterclass.</span>
-            </label>
-            <label class="honeypot" aria-hidden="true">Site web<input name="website" tabindex="-1" autocomplete="off"/></label>
-            <button type="submit">Rester informé</button>
-            <p class="form-status" role="status" aria-live="polite"></p>
-            <p class="form-note">Votre demande est traitée par UpGrade L&amp;D dans le respect de la <a href="/confidentialite">politique de confidentialité</a>.</p>
-          </form>
-        </div>
         <div class="hero-narrative">
           <p>Ce qui compte, c’est le passage : quelque chose doit passer de vous à eux. C’est à vous de le rendre possible avec L’Art de Transmettre.</p>
         </div>
@@ -966,8 +948,8 @@
     <section class="section section-before-bridge" id="inscription">
       <div class="form-wrap">
         <div>
-          <h2>Pas prêt à décider maintenant&nbsp;? Restez informé(e).</h2>
-          <p class="form-intro">Saisissez votre email, cochez la case de consentement, puis cliquez sur « Restez informé(e) » pour recevoir les prochaines informations sur la masterclass.</p>
+          <h2>Vous hésitez encore&nbsp;?</h2>
+          <p class="form-intro">Recevez les prochaines informations sur la masterclasse. Saisissez votre e-mail et cochez la case de consentement pour vous inscrire.</p>
           <p class="form-disclaimer">Vous pouvez vous désinscrire à tout moment. Vos données ne sont ni revendues ni partagées.</p>
         </div>
         <form class="lead-form" id="transmission-form">
@@ -980,7 +962,7 @@
             <span>J’accepte que mon email soit utilisé pour recevoir des informations sur la masterclass.</span>
           </label>
           <label class="honeypot" aria-hidden="true">Site web<input name="website" tabindex="-1" autocomplete="off"/></label>
-          <button type="submit">Restez informé(e)</button>
+          <button type="submit">Recevoir les informations</button>
           <p class="form-status" id="transmission-status" role="status" aria-live="polite"></p>
           <p class="form-note">Votre demande est traitée par UpGrade L&amp;D dans le respect de la <a href="/confidentialite">politique de confidentialité</a>.</p>
         </form>
@@ -1028,8 +1010,8 @@
       </div>
     </section>
 
-    <div class="section-bridge" aria-label="Rester informé">
-      <a class="btn passage-cta" href="#inscription">Rester informé</a>
+    <div class="section-bridge" aria-label="Recevoir les informations">
+      <a class="btn passage-cta" href="#inscription">Recevoir les informations</a>
     </div>
 
     <section class="section passage" id="glossaire">
@@ -1038,7 +1020,7 @@
   </main>
   <script src="/reviews-client.js" defer></script>
 
-  <div class="mobile-cta"><a href="#inscription">Rester informé</a></div>
+  <div class="mobile-cta"><a href="#inscription">Recevoir les informations</a></div>
 
   <footer class="site-footer">
     <div class="footer-inner">
@@ -1086,19 +1068,6 @@
           }
         });
       });
-      var trigger = document.querySelector('.hero-email-trigger');
-      var capture = document.getElementById('hero-lead-capture');
-      if (trigger && capture) {
-        trigger.addEventListener('click', function () {
-          var willOpen = capture.hidden;
-          capture.hidden = !willOpen;
-          trigger.setAttribute('aria-expanded', String(willOpen));
-          if (willOpen) {
-            var email = capture.querySelector('input[name="email"]');
-            if (email) email.focus({preventScroll: true});
-          }
-        });
-      }
     })();
   </script>
 </body>
