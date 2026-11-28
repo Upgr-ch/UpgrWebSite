@@ -425,6 +425,12 @@
     .form-wrap .form-intro{margin-top:0;color:rgba(255,255,255,.82);font-size:1rem;line-height:1.5}
     .form-wrap .form-disclaimer{font-style:italic}
     .form-wrap p{margin-top:.3rem;color:var(--muted);font-size:.7rem;line-height:1.3}
+    .subscription-dialog{position:fixed;inset:0;width:min(900px,calc(100% - 2rem));max-width:none;max-height:min(90vh,780px);margin:auto;padding:2.5rem 1rem 1rem;border:1px solid rgba(245,224,144,.38);background:var(--navy);color:#fff;box-shadow:0 24px 80px rgba(0,0,0,.58);overflow-y:auto}
+    .subscription-dialog::backdrop{background:rgba(3,7,15,.82);backdrop-filter:blur(3px)}
+    .subscription-dialog .form-wrap{border:0;background:transparent;padding:0}
+    .subscription-dialog-close{position:absolute;top:.65rem;right:.75rem;display:grid;width:2.25rem;height:2.25rem;place-items:center;border:1px solid rgba(245,224,144,.38);background:transparent;color:var(--gold);font-size:1.4rem;line-height:1;cursor:pointer}
+    .subscription-dialog-close:hover{background:rgba(245,224,144,.12);color:#fff}
+    .subscription-dialog-close:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
     .lead-form{min-width:0;padding:.65rem;border:1px solid rgba(255,255,255,.08);background:rgba(8,15,30,.25)}
     .field{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.45rem;margin-bottom:.45rem}
     .field label{display:block;margin-bottom:0;color:rgba(255,255,255,.8);font-size:.68rem;font-weight:600}
@@ -610,7 +616,7 @@
           </div>
         </div>
         <p class="hero-reassurance disclaimer">
-          <span class="hero-reassurance-line">Vous hésitez encore ? <a class="hero-info-link" href="#inscription">Recevoir les informations</a> · Un projet business ? <a href="https://edouard-consultant.ch/?utm_source=upgr&utm_medium=hero&utm_campaign=art-de-transmettre&utm_content=essayez-edouard" target="_blank" rel="noopener">Découvrez Édouard</a></span>
+          <span class="hero-reassurance-line">Vous hésitez encore ? <a class="hero-info-link" href="#inscription" data-subscription-dialog aria-haspopup="dialog">Recevoir les informations</a> · Un projet business ? <a href="https://edouard-consultant.ch/?utm_source=upgr&utm_medium=hero&utm_campaign=art-de-transmettre&utm_content=essayez-edouard" target="_blank" rel="noopener">Découvrez Édouard</a></span>
         </p>
         <div class="hero-narrative">
           <p>Ce qui compte, c’est le passage : quelque chose doit passer de vous à eux. C’est à vous de le rendre possible avec L’Art de Transmettre.</p>
@@ -945,10 +951,11 @@
       </div>
     </section>
 
-    <section class="section section-before-bridge" id="inscription">
+    <dialog class="subscription-dialog" id="inscription" aria-labelledby="subscription-dialog-title">
+      <button class="subscription-dialog-close" type="button" aria-label="Fermer le formulaire" data-close-subscription-dialog>&times;</button>
       <div class="form-wrap">
         <div>
-          <h2>Vous hésitez encore&nbsp;?</h2>
+          <h2 id="subscription-dialog-title">Pas prêt à décider maintenant&nbsp;? Restez informé(e).</h2>
           <p class="form-intro">Recevez les prochaines informations sur la masterclasse. Saisissez votre e-mail et cochez la case de consentement pour vous inscrire.</p>
           <p class="form-disclaimer">Vous pouvez vous désinscrire à tout moment. Vos données ne sont ni revendues ni partagées.</p>
         </div>
@@ -967,7 +974,7 @@
           <p class="form-note">Votre demande est traitée par UpGrade L&amp;D dans le respect de la <a href="/confidentialite">politique de confidentialité</a>.</p>
         </form>
       </div>
-    </section>
+    </dialog>
 
     <section class="section" id="faq">
       <div class="section-bridge" aria-label="FAQ">
@@ -1011,7 +1018,7 @@
     </section>
 
     <div class="section-bridge" aria-label="Recevoir les informations">
-      <a class="btn passage-cta" href="#inscription">Recevoir les informations</a>
+      <a class="btn passage-cta" href="#inscription" data-subscription-dialog aria-haspopup="dialog">Recevoir les informations</a>
     </div>
 
     <section class="section passage" id="glossaire">
@@ -1020,7 +1027,7 @@
   </main>
   <script src="/reviews-client.js" defer></script>
 
-  <div class="mobile-cta"><a href="#inscription">Recevoir les informations</a></div>
+  <div class="mobile-cta"><a href="#inscription" data-subscription-dialog aria-haspopup="dialog">Recevoir les informations</a></div>
 
   <footer class="site-footer">
     <div class="footer-inner">
@@ -1035,6 +1042,26 @@
 
   <script>
     (function () {
+      var subscriptionDialog = document.getElementById('inscription');
+      var closeSubscriptionDialog = document.querySelector('[data-close-subscription-dialog]');
+      if (subscriptionDialog && typeof subscriptionDialog.showModal === 'function') {
+        document.querySelectorAll('[data-subscription-dialog]').forEach(function (trigger) {
+          trigger.addEventListener('click', function (event) {
+            event.preventDefault();
+            if (!subscriptionDialog.open) subscriptionDialog.showModal();
+          });
+        });
+        closeSubscriptionDialog.addEventListener('click', function () {
+          subscriptionDialog.close();
+        });
+        subscriptionDialog.addEventListener('click', function (event) {
+          if (event.target !== subscriptionDialog) return;
+          var bounds = subscriptionDialog.getBoundingClientRect();
+          var inside = event.clientX >= bounds.left && event.clientX <= bounds.right &&
+            event.clientY >= bounds.top && event.clientY <= bounds.bottom;
+          if (!inside) subscriptionDialog.close();
+        });
+      }
       document.querySelectorAll('.lead-form').forEach(function (form) {
         var status = form.querySelector('.form-status');
         form.addEventListener('submit', async function (event) {
