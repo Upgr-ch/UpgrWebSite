@@ -43,6 +43,10 @@ externalPort = 80
 localPort = 5099
 externalPort = 3000
 
+[[ports]]
+localPort = 23636
+externalPort = 3002
+
 [deployment]
 deploymentTarget = "autoscale"
 run = ["node", "serve.js"]
