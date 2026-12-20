@@ -4,6 +4,10 @@
   const previewNote = document.getElementById('preview-note');
   const consentWrap = document.getElementById('immediate-consent');
   const consentCheckbox = document.getElementById('immediate-consent-checkbox');
+  const countrySelect = document.getElementById('residence-country');
+  const accessChoiceOptions = document.getElementById('access-choice-options');
+  const swissAccessNote = document.getElementById('swiss-access-note');
+  const accessRadios = [...form.querySelectorAll('input[name="accessChoice"]')];
   const continueButton = document.getElementById('continue-button');
   const status = document.getElementById('form-status');
   const returnLink = document.getElementById('return-to-offer');
@@ -18,6 +22,22 @@
   function showStatus(message, state = '') {
     status.textContent = message;
     status.dataset.state = state;
+  }
+
+  function updateResidenceFlow() {
+    const country = countrySelect.value;
+    const isSwissResident = country === 'CH';
+    const showChoice = Boolean(country) && !isSwissResident;
+
+    accessChoiceOptions.hidden = !showChoice;
+    accessRadios.forEach((radio) => {
+      radio.disabled = !showChoice;
+      if (!showChoice) radio.checked = false;
+    });
+    swissAccessNote.hidden = !isSwissResident;
+    consentWrap.hidden = true;
+    consentCheckbox.required = false;
+    consentCheckbox.checked = false;
   }
 
   async function initialize() {
@@ -45,6 +65,10 @@
   }
 
   form.addEventListener('change', (event) => {
+    if (event.target.name === 'residenceCountry') {
+      updateResidenceFlow();
+      return;
+    }
     if (event.target.name !== 'accessChoice') return;
     const immediate = event.target.value === 'immediate';
     consentWrap.hidden = !immediate;
@@ -59,15 +83,16 @@
     showStatus('Enregistrement de votre choix…');
 
     const formData = new FormData(form);
+    const residenceCountry = formData.get('residenceCountry');
     try {
       const response = await fetch('/api/checkout/choices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           offerKey,
-          residenceCountry: formData.get('residenceCountry'),
-          accessChoice: formData.get('accessChoice'),
-          acknowledged: consentCheckbox.checked,
+          residenceCountry,
+          accessChoice: residenceCountry === 'CH' ? 'immediate' : formData.get('accessChoice'),
+          acknowledged: residenceCountry !== 'CH' && consentCheckbox.checked,
         }),
       });
       const result = await response.json();
@@ -86,5 +111,6 @@
     }
   });
 
+  updateResidenceFlow();
   initialize();
 })();

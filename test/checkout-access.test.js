@@ -48,6 +48,13 @@ test('all public sales pages route every Stripe button through the choice step i
   }
 });
 
+test('the access choice follows residence selection and states the 14-day withdrawal waiver', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'checkout-choice.html'), 'utf8');
+  assert.match(html, /id="access-choice-options" hidden/);
+  assert.match(html, /délai légal de rétractation de 14 jours/i);
+  assert.match(html, /renonce expressément au délai légal de rétractation de 14 jours/i);
+});
+
 test('immediate access requires an explicit acknowledgement and stores its exact wording', () => {
   assert.throws(
     () => validateAccessChoice({
@@ -72,11 +79,31 @@ test('immediate access requires an explicit acknowledgement and stores its exact
 test('delayed access is accepted without recording an immediate-access waiver', () => {
   const choice = validateAccessChoice({
     offerKey: 'ebook-idea',
-    residenceCountry: 'CH',
+    residenceCountry: 'FR',
     accessChoice: 'after-14-days',
     acknowledged: false,
   });
   assert.equal(choice.consentText, null);
+});
+
+test('Swiss residents receive immediate access without a delay choice or French waiver', () => {
+  const choice = validateAccessChoice({
+    offerKey: 'ebook-idea',
+    residenceCountry: 'CH',
+    accessChoice: 'immediate',
+    acknowledged: false,
+  });
+  assert.equal(choice.accessChoice, 'immediate');
+  assert.equal(choice.consentText, null);
+  assert.throws(
+    () => validateAccessChoice({
+      offerKey: 'ebook-idea',
+      residenceCountry: 'CH',
+      accessChoice: 'after-14-days',
+      acknowledged: false,
+    }),
+    (error) => error.message === 'acces_immediat_en_suisse'
+  );
 });
 
 test('checkout URL carries the consent record ID as Stripe client_reference_id', () => {

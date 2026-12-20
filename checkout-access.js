@@ -31,9 +31,9 @@ const CHECKOUT_OFFERS = Object.freeze({
   },
 });
 
-const ACCESS_CHOICE_VERSION = 'access-choice-v1';
+const ACCESS_CHOICE_VERSION = 'access-choice-v2';
 const IMMEDIATE_ACCESS_CONSENT =
-  'Je demande l’accès immédiat aux contenus numériques et reconnais que, si le droit français s’applique, je perdrai mon droit de rétractation lorsque leur fourniture commencera.';
+  'Je demande l’accès immédiat aux contenus numériques et renonce expressément au délai légal de rétractation de 14 jours, si le droit français s’applique.';
 const VALID_RESIDENCE_COUNTRIES = new Set(['FR', 'CH', 'OTHER']);
 const VALID_ACCESS_CHOICES = new Set(['immediate', 'after-14-days']);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -41,7 +41,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 function validateAccessChoice(input = {}) {
   const offerKey = String(input.offerKey || '');
   const residenceCountry = String(input.residenceCountry || '');
-  const accessChoice = String(input.accessChoice || '');
+  const requestedAccessChoice = String(input.accessChoice || '');
 
   if (!Object.hasOwn(CHECKOUT_OFFERS, offerKey)) {
     throw Object.assign(new Error('offre_invalide'), { statusCode: 400 });
@@ -49,10 +49,14 @@ function validateAccessChoice(input = {}) {
   if (!VALID_RESIDENCE_COUNTRIES.has(residenceCountry)) {
     throw Object.assign(new Error('pays_requis'), { statusCode: 400 });
   }
+  if (residenceCountry === 'CH' && requestedAccessChoice !== 'immediate') {
+    throw Object.assign(new Error('acces_immediat_en_suisse'), { statusCode: 400 });
+  }
+  const accessChoice = residenceCountry === 'CH' ? 'immediate' : requestedAccessChoice;
   if (!VALID_ACCESS_CHOICES.has(accessChoice)) {
     throw Object.assign(new Error('choix_acces_requis'), { statusCode: 400 });
   }
-  if (accessChoice === 'immediate' && input.acknowledged !== true) {
+  if (accessChoice === 'immediate' && residenceCountry !== 'CH' && input.acknowledged !== true) {
     throw Object.assign(new Error('accord_acces_immediat_requis'), { statusCode: 400 });
   }
 
@@ -60,7 +64,7 @@ function validateAccessChoice(input = {}) {
     offerKey,
     residenceCountry,
     accessChoice,
-    consentText: accessChoice === 'immediate' ? IMMEDIATE_ACCESS_CONSENT : null,
+    consentText: accessChoice === 'immediate' && residenceCountry !== 'CH' ? IMMEDIATE_ACCESS_CONSENT : null,
     consentVersion: ACCESS_CHOICE_VERSION,
   };
 }

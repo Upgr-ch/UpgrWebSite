@@ -22,6 +22,7 @@
     label, legend { font-weight:600; }
     select { width:100%; margin:.4rem 0 1rem; padding:.75rem; border:1px solid rgba(255,255,255,.24); border-radius:6px; background:#111b2d; color:#fff; font:inherit; }
     fieldset { display:grid; gap:.55rem; margin:0; padding:0; border:0; }
+    fieldset[hidden] { display:none; }
     .choice { display:flex; gap:.7rem; align-items:flex-start; padding:.75rem .85rem; border:1px solid rgba(255,255,255,.16); border-radius:8px; background:rgba(255,255,255,.025); cursor:pointer; }
     .choice:has(input:checked) { border-color:var(--gold); background:rgba(245,224,144,.07); }
     input[type="radio"], input[type="checkbox"] { flex:0 0 auto; width:1.05rem; height:1.05rem; margin:.12rem 0 0; accent-color:var(--gold); }
@@ -62,29 +63,32 @@
           <option value="OTHER">Autre pays</option>
         </select>
 
-        <fieldset>
+        <p class="legal-note" id="swiss-access-note" hidden>
+          Pour une résidence en Suisse, l’accès aux contenus est immédiat, sans choix de délai.
+        </p>
+        <fieldset id="access-choice-options" hidden>
           <legend>Quand souhaitez-vous recevoir l’accès ?</legend>
           <label class="choice">
             <input type="radio" name="accessChoice" value="immediate" required/>
             <span class="choice-copy">
               <strong>Tout de suite</strong>
-              <small>Je demande l’accès immédiat aux contenus numériques.</small>
+              <small>Je demande l’accès immédiat, avant la fin du délai légal de rétractation de 14 jours, s’il s’applique.</small>
             </span>
           </label>
           <label class="choice">
             <input type="radio" name="accessChoice" value="after-14-days" required/>
             <span class="choice-copy">
-              <strong>Dans 14 jours</strong>
-              <small>Je préfère recevoir les contenus après 14 jours.</small>
+              <strong>Après 14 jours</strong>
+              <small>Je préfère attendre la fin du délai légal de rétractation de 14 jours avant de recevoir les contenus, s’il s’applique.</small>
             </span>
           </label>
         </fieldset>
 
         <label class="choice consent" id="immediate-consent" hidden>
           <input id="immediate-consent-checkbox" type="checkbox"/>
-          <span>Je demande l’accès immédiat aux contenus numériques et reconnais que, si le droit français s’applique, je perdrai mon droit de rétractation lorsque leur fourniture commencera.</span>
+          <span>Je demande l’accès immédiat aux contenus numériques et renonce expressément au délai légal de rétractation de 14 jours, si le droit français s’applique.</span>
         </label>
-        <p class="legal-note">Vos droits dépendent de votre pays de résidence et des règles applicables à votre achat. Consultez les <a href="/cgv" style="color:var(--gold)">CGV</a>.</p>
+        <p class="legal-note">Le délai légal de rétractation dépend de votre pays de résidence. Consultez les <a href="/cgv" style="color:var(--gold)">CGV</a>.</p>
 
         <div class="actions">
           <button id="continue-button" type="submit">Enregistrer mon choix</button>
