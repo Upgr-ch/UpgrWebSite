@@ -551,6 +551,9 @@
     .course-pricing .price span{margin-left:.5rem;color:rgba(255,255,255,.45);font-size:1.1rem;text-decoration:line-through}
     .course-pricing .price-eur{margin-top:.2rem;color:var(--gold);font-size:2.6rem;font-weight:700;line-height:1}
     .course-pricing .price-eur span{margin-left:.3rem;color:rgba(255,255,255,.28);font-size:.85rem;font-weight:300;text-decoration:line-through}
+    .course-pricing .price-pair{display:flex;align-items:baseline;flex-wrap:wrap;gap:.2rem 1rem}
+    .course-pricing .price-pair .price,.course-pricing .price-pair .price-eur{margin:.7rem 0}
+    @media(max-width:520px){.course-pricing .price-pair .price,.course-pricing .price-pair .price-eur{font-size:clamp(1.15rem,5.5vw,1.6rem)}}
     .course-pricing .saving{display:block;margin-top:.35rem;color:rgba(255,255,255,.78);font-size:.75rem}
     .payment-note{display:flex;align-items:center;gap:.5rem;margin:1rem 0}
     .payment-badge{padding:.22rem .75rem;border-radius:2px;background:var(--gold);color:var(--navy);font-size:.7rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
@@ -825,8 +828,10 @@
         <p class="course-pricing-tag">Pack complet · 2 masterclasses + 2 ebooks</p>
         <h3>Pack complet + 2 ebooks</h3>
         <p>Le Pack complet comprend les deux masterclasses (6 h de contenu, 1 h 25 de bonus, audio, exercices interactifs et 6 livrables), ainsi que les ebooks « De l’Idée au Plan » (80 pages) et « Vos Compétences Humaines Invisibles » (120 pages), numériques, téléchargeables et imprimables. Pendant le programme, vous pouvez nous contacter pour une question, un livrable ou votre progression.</p>
-        <div class="price">405 CHF <span>502 CHF</span></div>
-        <div class="price-eur">/ 435 € <span>540 €</span></div>
+        <div class="price-pair">
+          <div class="price">405 CHF <span>502 CHF</span></div>
+          <div class="price-eur">/ 435 € <span>540 €</span></div>
+        </div>
         <span class="saving">Economisez 97 CHF / 105 €</span>
         <div class="payment-note"><span class="payment-badge">Paiement en 3 fois</span><span class="payment-text">disponible · sans frais</span></div>
         <span class="note-shimmer">Vous avez déjà acheté une offre chez nous ? Ce que vous avez payé sera déduit au paiement. Votre code promotionnel vous a été envoyé par mail.</span>
@@ -940,8 +945,10 @@
         <p class="course-pricing-tag">Pack découverte · Masterclasse + 2 Ebooks</p>
         <h3>Masterclasse + 2 Ebooks</h3>
         <p>Une masterclasse complète (2 h de contenu et 35 min de bonus), avec audio, exercices interactifs et 3 livrables, ainsi que les deux ebooks numériques.</p>
-        <div class="price">110 CHF <span>150 CHF</span></div>
-        <div class="price-eur">/ 118 € <span>160 €</span></div>
+        <div class="price-pair">
+          <div class="price">110 CHF <span>150 CHF</span></div>
+          <div class="price-eur">/ 118 € <span>160 €</span></div>
+        </div>
         <span class="saving">Economisez 40 CHF / 43 €</span>
         <p class="note-shimmer">Vous avez déjà les ouvrages ? Ce que vous avez payé sera déduit au paiement. (votre code promotionnel vous a été envoyé par mail avec votre précédent achat)</p>
         <p class="disclaimer">Prix en euros donné à titre indicatif, sur la base d'un équivalent en CHF. Le montant facturé peut varier selon le taux de change appliqué au moment du paiement.</p>

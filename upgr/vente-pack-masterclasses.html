@@ -253,6 +253,11 @@
     .price-card-desc { font-size: 0.87rem; font-weight: 300; line-height: 1.8; color: rgba(255,255,255,0.82); margin-bottom: 1.2rem; flex: 1; }
     .price-amount { font-size: 2.6rem; font-weight: 700; color: #F5E090; line-height: 1; margin-top: 0.5rem; }
     .price-eur-equiv { font-size: 2.6rem; font-weight: 700; color: #F5E090; line-height: 1; margin-top: 0.2rem; margin-bottom: 1rem; }
+    .price-pair { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.2rem 1rem; }
+    .price-pair .price-amount, .price-pair .price-eur-equiv { margin: 0; }
+    @media (max-width: 520px) {
+      .price-pair .price-amount, .price-pair .price-eur-equiv { font-size: clamp(1.15rem, 5.5vw, 1.6rem); }
+    }
     .price-strike { font-size: 1.1rem; text-decoration: line-through; color: rgba(255,255,255,0.45); margin-left: 0.5rem; }
     .price-eur-strike { text-decoration: line-through; color: rgba(255,255,255,0.28); margin-left: 0.3rem; font-size: 0.85rem; font-weight: 300; }
     .promo-banner { background: rgba(245,224,144,0.08); border: 1px solid rgba(245,224,144,0.28); border-radius: 3px; padding: 0.65rem 1rem; margin-bottom: 1rem; }
@@ -427,8 +432,10 @@
         <p class="price-card-desc">Les deux masterclasses <span style="color:#F5E090;font-weight:600;">+</span> les deux ebooks. De l'idée à la première session animée, avec tous les outils, livrables et ouvrages pour aller jusqu'au bout.</p>
         <div class="promo-banner">
           <strong>Pack complet</strong>
-          <div class="price-amount">405 CHF <span class="price-strike">502 CHF</span></div>
-          <div class="price-eur-equiv">/ 435 € <span class="price-eur-strike">540 €</span></div>
+          <div class="price-pair">
+            <div class="price-amount">405 CHF <span class="price-strike">502 CHF</span></div>
+            <div class="price-eur-equiv">/ 435 € <span class="price-eur-strike">540 €</span></div>
+          </div>
           <span>Economisez 97 CHF / 105 €</span>
         </div>
         <div class="paiement-fois">

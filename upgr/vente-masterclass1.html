@@ -273,6 +273,11 @@
     .price-strike { font-size: 1rem; text-decoration: line-through; color: rgba(255,255,255,0.7); margin-left: 0.5rem; }
     .price-eur-strike { text-decoration: line-through; color: rgba(255,255,255,0.32); margin-left: 0.3rem; font-size: 0.85rem; font-weight: 300; }
     .price-eur-equiv { font-size: 2.2rem; font-weight: 700; color: #F5E090; line-height: 1; margin-top: 0.2rem; }
+    .price-pair { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.2rem 1rem; }
+    .price-pair .price-amount, .price-pair .price-eur-equiv { margin: 0; }
+    @media (max-width: 520px) {
+      .price-pair .price-amount, .price-pair .price-eur-equiv { font-size: clamp(1.15rem, 5.5vw, 1.6rem); }
+    }
     .price-disclaimer { font-size: 0.72rem; font-weight: 300; font-style: italic; color: rgba(255,255,255,0.4); line-height: 1.55; margin-top: 0.5rem; }
 
     .btn { display: block; width: 100%; padding: 0.9rem 2rem; font-family: 'Raleway', sans-serif; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; border: none; border-radius: 2px; cursor: pointer; text-align: center; transition: background 0.18s, color 0.18s; text-decoration: none; margin-top: 1.5rem; }
@@ -408,8 +413,10 @@
         <p class="price-card-desc">La MasterClasse <span style="text-decoration:underline;">«&nbsp;L'Art de Transmettre #1&nbsp;»</span> <span style="color:#F5E090;font-size:2em;font-weight:700;line-height:1;">+</span> Le livre <span style="text-decoration:underline;">«&nbsp;De l'Idée au Plan&nbsp;»</span> <span style="color:#F5E090;font-size:2em;font-weight:700;line-height:1;">+</span> Le Livre <span style="text-decoration:underline;">«&nbsp;Vos Compétences Humaines Invisibles&nbsp;»</span>. <span style="font-weight:700;color:#fff;">Les trois forment un pack complet, de l'idée à la première session.</span></p>
         <div class="promo-banner">
           <strong>Masterclasse + 2 ouvrages, prix groupé</strong>
-          <div class="price-amount">110 CHF <span class="price-strike">150 CHF</span></div>
-          <div class="price-eur-equiv">/ 118 € <span class="price-eur-strike">160 €</span></div>
+          <div class="price-pair">
+            <div class="price-amount">110 CHF <span class="price-strike">150 CHF</span></div>
+            <div class="price-eur-equiv">/ 118 € <span class="price-eur-strike">160 €</span></div>
+          </div>
           <span>Economisez 40 CHF / 43 €</span>
         </div>
         <p class="note-shimmer">Vous avez déjà les ouvrages ? Ce que vous avez payé sera déduit au paiement. (votre code promotionnel vous a été envoyé par mail avec votre précédent achat)</p>
