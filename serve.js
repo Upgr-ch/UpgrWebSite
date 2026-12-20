@@ -3,6 +3,13 @@ const fs = require('fs');
 const path = require('path');
 const { Pool } = require('pg');
 const { handleReviewsRequest } = require('./reviews');
+const {
+  ACCESS_CHOICE_VERSION,
+  CHECKOUT_OFFERS,
+  buildCheckoutUrl,
+  linkChoiceToStripeSession,
+  validateAccessChoice,
+} = require('./checkout-access');
 
 const db = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
 
@@ -21,8 +28,23 @@ async function initDB() {
       stripe_plink TEXT
     )
   `);
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS checkout_access_choices (
+      id TEXT PRIMARY KEY,
+      offer_key TEXT NOT NULL,
+      residence_country TEXT NOT NULL CHECK (residence_country IN ('FR', 'CH', 'OTHER')),
+      access_choice TEXT NOT NULL CHECK (access_choice IN ('immediate', 'after-14-days')),
+      consent_version TEXT NOT NULL,
+      consent_text TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      stripe_session_id TEXT UNIQUE,
+      stripe_billing_country CHAR(2),
+      payment_completed_at TIMESTAMPTZ
+    )
+  `);
 }
-initDB().catch(e => console.error('DB init error:', e.message));
+const dbReady = initDB();
+dbReady.catch(e => console.error('DB init error:', e.message));
 
 const PORT = process.env.PORT || 5000;
 const HOST = '0.0.0.0';
@@ -94,6 +116,21 @@ async function detectZone(ip) {
 // du lien Proton Drive. Les identifiants Stripe sont publics (contrairement aux
 // clés Stripe) et peuvent être remplacés par des variables d'environnement.
 const STRIPE_TEST_MODE = process.env.STRIPE_TEST_MODE === 'true';
+
+function checkoutChoiceState(req) {
+  const forwardedHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+    .split(',')[0].trim().replace(/:\d+$/, '').toLowerCase();
+  const previewHost = forwardedHost.endsWith('.replit.dev') ||
+    forwardedHost.endsWith('.repl.co') ||
+    forwardedHost === 'localhost' ||
+    forwardedHost === '127.0.0.1';
+  const previewOnly = STRIPE_TEST_MODE && previewHost;
+  return {
+    enabled: previewOnly ||
+      (process.env.CHECKOUT_ACCESS_FLOW_ENABLED === 'true' && !STRIPE_TEST_MODE),
+    previewOnly,
+  };
+}
 
 function stripeSecretKey() {
   const key = STRIPE_TEST_MODE
@@ -355,6 +392,14 @@ async function traiterWebhookStripe(rawBody, signature) {
     return;
   }
 
+  await dbReady;
+  if (session.client_reference_id) {
+    const choiceLinked = await linkChoiceToStripeSession(db, session, produit);
+    if (!choiceLinked) {
+      console.warn('Choix d’accès non associé à la session Stripe :', session.id);
+    }
+  }
+
   const devise  = (session.currency || 'eur').toUpperCase();
   const montant = (session.amount_total / 100).toFixed(2);
 
@@ -371,11 +416,18 @@ async function traiterWebhookStripe(rawBody, signature) {
     console.error('DB insert error:', dbErr.message);
   }
 
-  // 2. Ajouter le contact + tag dans Systeme.io → déclenche l'automation
-  await ajouterContactSystemeIO({ email, prenom, nom, tagName: produit.tag });
+  // Les paiements de test ne doivent jamais déclencher d'e-mail réel via Systeme.io.
+  if (STRIPE_TEST_MODE) {
+    console.log('Mode test Stripe : aucun tag Systeme.io ni e-mail réel déclenché.');
+  } else {
+    // 2. Ajouter le contact + tag dans Systeme.io → déclenche l'automation
+    await ajouterContactSystemeIO({ email, prenom, nom, tagName: produit.tag });
+  }
 
   console.log(`✅ Vente traitée : ${produit.nom} · ${montant} ${devise} · ${email}`);
-  console.log(`   → Tag Systeme.io "${produit.tag}" appliqué — automation en cours d'envoi`);
+  if (!STRIPE_TEST_MODE) {
+    console.log(`   → Tag Systeme.io "${produit.tag}" appliqué — automation en cours d'envoi`);
+  }
 }
 
 // ── Serveur statique ──────────────────────────────────────────────────────────
@@ -887,6 +939,67 @@ filtrer();
     return;
   }
 
+  // ── Choix de l’accès avant le paiement (aperçu de développement) ─────────
+  if (urlPath === '/api/checkout/choices/config' && req.method === 'GET') {
+    const { enabled, previewOnly } = checkoutChoiceState(req);
+    res.writeHead(200, { ...NO_CACHE, 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({
+      enabled,
+      previewOnly,
+      offers: Object.fromEntries(
+        Object.entries(CHECKOUT_OFFERS).map(([key, offer]) => [key, { label: offer.label }])
+      ),
+    }));
+    return;
+  }
+
+  if (urlPath === '/api/checkout/choices' && req.method === 'POST') {
+    const { enabled, previewOnly } = checkoutChoiceState(req);
+    if (!enabled) {
+      res.writeHead(404, { ...NO_CACHE, 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, error: 'parcours_indisponible' }));
+      return;
+    }
+
+    (async () => {
+      await dbReady;
+      const body = await readJsonBody(req, 4 * 1024);
+      const choice = validateAccessChoice(body);
+      const choiceId = require('crypto').randomUUID();
+      await db.query(
+        `INSERT INTO checkout_access_choices
+          (id, offer_key, residence_country, access_choice, consent_version, consent_text)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          choiceId,
+          choice.offerKey,
+          choice.residenceCountry,
+          choice.accessChoice,
+          ACCESS_CHOICE_VERSION,
+          choice.consentText,
+        ]
+      );
+
+      const response = {
+        ok: true,
+        choiceId,
+        previewOnly,
+      };
+      if (!previewOnly) {
+        response.checkoutUrl = buildCheckoutUrl(choice.offerKey, choiceId);
+      }
+      res.writeHead(201, { ...NO_CACHE, 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(response));
+    })().catch(error => {
+      if (res.headersSent || res.writableEnded) return;
+      const status = error.statusCode || 503;
+      console.error('Enregistrement du choix d’accès impossible :', error.message);
+      res.writeHead(status, { ...NO_CACHE, 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, error: error.message }));
+    });
+    return;
+  }
+
   // ── Fichiers statiques ─────────────────────────────────────────────────────
   const filePath = path.join(ROOT, safe);
   if (!filePath.startsWith(ROOT)) { res.writeHead(403, NO_CACHE); return res.end('Forbidden'); }
@@ -899,6 +1012,7 @@ filtrer();
     '/l-art-de-transmettre': 'l-art-de-transmettre.html',
     '/glossaire-transmission': 'glossaire-transmission.html',
     '/ebook':               'ebook.html',
+    '/choix-acces':         'checkout-choice.html',
     '/masterclass1':        'upgr/vente-masterclass1.html',
     '/masterclass2':        'upgr/vente-masterclass2.html',
     '/pack-masterclasses':  'upgr/vente-pack-masterclasses.html',
