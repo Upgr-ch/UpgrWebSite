@@ -49,7 +49,7 @@ test('all public sales pages route every Stripe button through the choice step i
   }
 });
 
-test('the residence selector offers only France, the rest of the EU, and Switzerland', () => {
+test('the residence selector offers Switzerland first, then France and the rest of the EU', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'checkout-choice.html'), 'utf8');
   assert.match(html, /id="access-choice-options" hidden/);
   assert.match(html, /délai légal de rétractation de 14 jours/i);
@@ -57,6 +57,8 @@ test('the residence selector offers only France, the rest of the EU, and Switzer
   assert.match(html, /value="FR">France/);
   assert.match(html, /value="EU">Autre pays de l’Union européenne/);
   assert.match(html, /value="CH">Suisse/);
+  assert.ok(html.indexOf('value="CH">Suisse') < html.indexOf('value="FR">France'));
+  assert.ok(html.indexOf('value="FR">France') < html.indexOf('value="EU">Autre pays de l’Union européenne'));
   assert.equal([...html.matchAll(/<option value="(?:FR|EU|CH)"/g)].length, 3);
   assert.deepEqual([...EU_RESIDENCE_VALUES].sort(), ['EU', 'FR']);
 });
