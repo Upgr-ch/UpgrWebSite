@@ -5,6 +5,7 @@ const path = require('node:path');
 const {
   ACCESS_CHOICE_VERSION,
   CHECKOUT_OFFERS,
+  EU_COUNTRY_CODES,
   IMMEDIATE_ACCESS_CONSENT,
   buildCheckoutUrl,
   linkChoiceToStripeSession,
@@ -53,6 +54,10 @@ test('the access choice follows residence selection and states the 14-day withdr
   assert.match(html, /id="access-choice-options" hidden/);
   assert.match(html, /délai légal de rétractation de 14 jours/i);
   assert.match(html, /renonce expressément au délai légal de rétractation de 14 jours/i);
+  for (const countryCode of EU_COUNTRY_CODES) {
+    assert.match(html, new RegExp(`value="${countryCode}" data-eu="true"`));
+  }
+  assert.match(html, /value="OTHER">Autre pays hors UE/);
 });
 
 test('immediate access requires an explicit acknowledgement and stores its exact wording', () => {
@@ -79,14 +84,16 @@ test('immediate access requires an explicit acknowledgement and stores its exact
 test('delayed access is accepted without recording an immediate-access waiver', () => {
   const choice = validateAccessChoice({
     offerKey: 'ebook-idea',
-    residenceCountry: 'FR',
+    residenceCountry: 'DE',
     accessChoice: 'after-14-days',
     acknowledged: false,
   });
+  assert.equal(choice.residenceCountry, 'DE');
+  assert.equal(choice.accessChoice, 'after-14-days');
   assert.equal(choice.consentText, null);
 });
 
-test('Swiss residents receive immediate access without a delay choice or French waiver', () => {
+test('Swiss and non-EU residents cannot select the 14-day option', () => {
   const choice = validateAccessChoice({
     offerKey: 'ebook-idea',
     residenceCountry: 'CH',
@@ -102,7 +109,44 @@ test('Swiss residents receive immediate access without a delay choice or French 
       accessChoice: 'after-14-days',
       acknowledged: false,
     }),
-    (error) => error.message === 'acces_immediat_en_suisse'
+    (error) => error.message === 'choix_delai_reserve_ue'
+  );
+  assert.throws(
+    () => validateAccessChoice({
+      offerKey: 'ebook-idea',
+      residenceCountry: 'OTHER',
+      accessChoice: 'after-14-days',
+      acknowledged: false,
+    }),
+    (error) => error.message === 'choix_delai_reserve_ue'
+  );
+  const outsideEU = validateAccessChoice({
+    offerKey: 'ebook-idea',
+    residenceCountry: 'OTHER',
+    accessChoice: 'immediate',
+    acknowledged: false,
+  });
+  assert.equal(outsideEU.accessChoice, 'immediate');
+  assert.equal(outsideEU.consentText, null);
+});
+
+test('all 27 EU member states are in the configured residence group', () => {
+  assert.equal(EU_COUNTRY_CODES.size, 27);
+  assert.ok(EU_COUNTRY_CODES.has('FR'));
+  assert.ok(EU_COUNTRY_CODES.has('DE'));
+  assert.ok(!EU_COUNTRY_CODES.has('CH'));
+  assert.ok(!EU_COUNTRY_CODES.has('GB'));
+});
+
+test('EU immediate access still requires explicit acknowledgement', () => {
+  assert.throws(
+    () => validateAccessChoice({
+      offerKey: 'ebook-idea',
+      residenceCountry: 'DE',
+      accessChoice: 'immediate',
+      acknowledged: false,
+    }),
+    (error) => error.message === 'accord_acces_immediat_requis'
   );
 });
 

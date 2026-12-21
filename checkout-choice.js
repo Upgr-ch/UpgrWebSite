@@ -7,6 +7,7 @@
   const countrySelect = document.getElementById('residence-country');
   const accessChoiceOptions = document.getElementById('access-choice-options');
   const swissAccessNote = document.getElementById('swiss-access-note');
+  const otherAccessNote = document.getElementById('other-access-note');
   const accessRadios = [...form.querySelectorAll('input[name="accessChoice"]')];
   const continueButton = document.getElementById('continue-button');
   const status = document.getElementById('form-status');
@@ -27,7 +28,9 @@
   function updateResidenceFlow() {
     const country = countrySelect.value;
     const isSwissResident = country === 'CH';
-    const showChoice = Boolean(country) && !isSwissResident;
+    const selectedOption = countrySelect.selectedOptions[0];
+    const isEUResident = selectedOption?.dataset.eu === 'true';
+    const showChoice = Boolean(country) && isEUResident;
 
     accessChoiceOptions.hidden = !showChoice;
     accessRadios.forEach((radio) => {
@@ -35,6 +38,7 @@
       if (!showChoice) radio.checked = false;
     });
     swissAccessNote.hidden = !isSwissResident;
+    otherAccessNote.hidden = !country || isSwissResident || isEUResident;
     consentWrap.hidden = true;
     consentCheckbox.required = false;
     consentCheckbox.checked = false;
@@ -84,6 +88,7 @@
 
     const formData = new FormData(form);
     const residenceCountry = formData.get('residenceCountry');
+    const isEUResident = countrySelect.selectedOptions[0]?.dataset.eu === 'true';
     try {
       const response = await fetch('/api/checkout/choices', {
         method: 'POST',
@@ -91,8 +96,8 @@
         body: JSON.stringify({
           offerKey,
           residenceCountry,
-          accessChoice: residenceCountry === 'CH' ? 'immediate' : formData.get('accessChoice'),
-          acknowledged: residenceCountry !== 'CH' && consentCheckbox.checked,
+          accessChoice: isEUResident ? formData.get('accessChoice') : 'immediate',
+          acknowledged: isEUResident && consentCheckbox.checked,
         }),
       });
       const result = await response.json();

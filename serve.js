@@ -32,7 +32,13 @@ async function initDB() {
     CREATE TABLE IF NOT EXISTS checkout_access_choices (
       id TEXT PRIMARY KEY,
       offer_key TEXT NOT NULL,
-      residence_country TEXT NOT NULL CHECK (residence_country IN ('FR', 'CH', 'OTHER')),
+      residence_country TEXT NOT NULL
+        CONSTRAINT checkout_access_choices_residence_country_eu_check
+        CHECK (residence_country IN (
+          'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR',
+          'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO',
+          'SE', 'SI', 'SK', 'CH', 'OTHER'
+        )),
       access_choice TEXT NOT NULL CHECK (access_choice IN ('immediate', 'after-14-days')),
       consent_version TEXT NOT NULL,
       consent_text TEXT,
@@ -41,6 +47,26 @@ async function initDB() {
       stripe_billing_country CHAR(2),
       payment_completed_at TIMESTAMPTZ
     )
+  `);
+  await db.query(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'checkout_access_choices_residence_country_eu_check'
+          AND conrelid = 'checkout_access_choices'::regclass
+      ) THEN
+        ALTER TABLE checkout_access_choices
+          DROP CONSTRAINT IF EXISTS checkout_access_choices_residence_country_check;
+        ALTER TABLE checkout_access_choices
+          ADD CONSTRAINT checkout_access_choices_residence_country_eu_check
+          CHECK (residence_country IN (
+            'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR',
+            'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO',
+            'SE', 'SI', 'SK', 'CH', 'OTHER'
+          ));
+      END IF;
+    END $$;
   `);
 }
 const dbReady = initDB();

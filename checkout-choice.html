@@ -58,13 +58,42 @@
         <label for="residence-country">Pays de résidence habituelle</label>
         <select id="residence-country" name="residenceCountry" required>
           <option value="">Choisir un pays</option>
-          <option value="FR">France</option>
+          <option value="DE" data-eu="true">Allemagne</option>
+          <option value="AT" data-eu="true">Autriche</option>
+          <option value="BE" data-eu="true">Belgique</option>
+          <option value="BG" data-eu="true">Bulgarie</option>
+          <option value="CY" data-eu="true">Chypre</option>
+          <option value="HR" data-eu="true">Croatie</option>
+          <option value="DK" data-eu="true">Danemark</option>
+          <option value="ES" data-eu="true">Espagne</option>
+          <option value="EE" data-eu="true">Estonie</option>
+          <option value="FI" data-eu="true">Finlande</option>
+          <option value="FR" data-eu="true">France</option>
+          <option value="GR" data-eu="true">Grèce</option>
+          <option value="HU" data-eu="true">Hongrie</option>
+          <option value="IE" data-eu="true">Irlande</option>
+          <option value="IT" data-eu="true">Italie</option>
+          <option value="LV" data-eu="true">Lettonie</option>
+          <option value="LT" data-eu="true">Lituanie</option>
+          <option value="LU" data-eu="true">Luxembourg</option>
+          <option value="MT" data-eu="true">Malte</option>
+          <option value="NL" data-eu="true">Pays-Bas</option>
+          <option value="PL" data-eu="true">Pologne</option>
+          <option value="PT" data-eu="true">Portugal</option>
+          <option value="CZ" data-eu="true">République tchèque</option>
+          <option value="RO" data-eu="true">Roumanie</option>
+          <option value="SK" data-eu="true">Slovaquie</option>
+          <option value="SI" data-eu="true">Slovénie</option>
+          <option value="SE" data-eu="true">Suède</option>
           <option value="CH">Suisse</option>
-          <option value="OTHER">Autre pays</option>
+          <option value="OTHER">Autre pays hors UE</option>
         </select>
 
         <p class="legal-note" id="swiss-access-note" hidden>
           Pour une résidence en Suisse, l’accès aux contenus est immédiat, sans choix de délai.
+        </p>
+        <p class="legal-note" id="other-access-note" hidden>
+          Pour une résidence hors UE, poursuivez vers le paiement selon les conditions habituelles de l’offre.
         </p>
         <fieldset id="access-choice-options" hidden>
           <legend>Quand souhaitez-vous recevoir l’accès ?</legend>
