@@ -33,11 +33,11 @@ async function initDB() {
       id TEXT PRIMARY KEY,
       offer_key TEXT NOT NULL,
       residence_country TEXT NOT NULL
-        CONSTRAINT checkout_access_choices_residence_country_eu_check
+        CONSTRAINT checkout_access_choices_residence_country_region_check
         CHECK (residence_country IN (
           'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR',
           'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO',
-          'SE', 'SI', 'SK', 'CH', 'OTHER'
+          'SE', 'SI', 'SK', 'EU', 'CH', 'OTHER'
         )),
       access_choice TEXT NOT NULL CHECK (access_choice IN ('immediate', 'after-14-days')),
       consent_version TEXT NOT NULL,
@@ -53,17 +53,19 @@ async function initDB() {
     BEGIN
       IF NOT EXISTS (
         SELECT 1 FROM pg_constraint
-        WHERE conname = 'checkout_access_choices_residence_country_eu_check'
+        WHERE conname = 'checkout_access_choices_residence_country_region_check'
           AND conrelid = 'checkout_access_choices'::regclass
       ) THEN
         ALTER TABLE checkout_access_choices
           DROP CONSTRAINT IF EXISTS checkout_access_choices_residence_country_check;
         ALTER TABLE checkout_access_choices
-          ADD CONSTRAINT checkout_access_choices_residence_country_eu_check
+          DROP CONSTRAINT IF EXISTS checkout_access_choices_residence_country_eu_check;
+        ALTER TABLE checkout_access_choices
+          ADD CONSTRAINT checkout_access_choices_residence_country_region_check
           CHECK (residence_country IN (
             'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR',
             'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO',
-            'SE', 'SI', 'SK', 'CH', 'OTHER'
+            'SE', 'SI', 'SK', 'EU', 'CH', 'OTHER'
           ));
       END IF;
     END $$;

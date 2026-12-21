@@ -5,7 +5,7 @@ const path = require('node:path');
 const {
   ACCESS_CHOICE_VERSION,
   CHECKOUT_OFFERS,
-  EU_COUNTRY_CODES,
+  EU_RESIDENCE_VALUES,
   IMMEDIATE_ACCESS_CONSENT,
   buildCheckoutUrl,
   linkChoiceToStripeSession,
@@ -49,15 +49,16 @@ test('all public sales pages route every Stripe button through the choice step i
   }
 });
 
-test('the access choice follows residence selection and states the 14-day withdrawal waiver', () => {
+test('the residence selector offers only France, the rest of the EU, and Switzerland', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'checkout-choice.html'), 'utf8');
   assert.match(html, /id="access-choice-options" hidden/);
   assert.match(html, /délai légal de rétractation de 14 jours/i);
   assert.match(html, /renonce expressément au délai légal de rétractation de 14 jours/i);
-  for (const countryCode of EU_COUNTRY_CODES) {
-    assert.match(html, new RegExp(`value="${countryCode}" data-eu="true"`));
-  }
-  assert.match(html, /value="OTHER">Autre pays hors UE/);
+  assert.match(html, /value="FR">France/);
+  assert.match(html, /value="EU">Autre pays de l’Union européenne/);
+  assert.match(html, /value="CH">Suisse/);
+  assert.equal([...html.matchAll(/<option value="(?:FR|EU|CH)"/g)].length, 3);
+  assert.deepEqual([...EU_RESIDENCE_VALUES].sort(), ['EU', 'FR']);
 });
 
 test('immediate access requires an explicit acknowledgement and stores its exact wording', () => {
@@ -84,16 +85,16 @@ test('immediate access requires an explicit acknowledgement and stores its exact
 test('delayed access is accepted without recording an immediate-access waiver', () => {
   const choice = validateAccessChoice({
     offerKey: 'ebook-idea',
-    residenceCountry: 'DE',
+    residenceCountry: 'EU',
     accessChoice: 'after-14-days',
     acknowledged: false,
   });
-  assert.equal(choice.residenceCountry, 'DE');
+  assert.equal(choice.residenceCountry, 'EU');
   assert.equal(choice.accessChoice, 'after-14-days');
   assert.equal(choice.consentText, null);
 });
 
-test('Swiss and non-EU residents cannot select the 14-day option', () => {
+test('Swiss residents receive immediate access without a delay choice or waiver', () => {
   const choice = validateAccessChoice({
     offerKey: 'ebook-idea',
     residenceCountry: 'CH',
@@ -118,31 +119,15 @@ test('Swiss and non-EU residents cannot select the 14-day option', () => {
       accessChoice: 'after-14-days',
       acknowledged: false,
     }),
-    (error) => error.message === 'choix_delai_reserve_ue'
+    (error) => error.message === 'pays_requis'
   );
-  const outsideEU = validateAccessChoice({
-    offerKey: 'ebook-idea',
-    residenceCountry: 'OTHER',
-    accessChoice: 'immediate',
-    acknowledged: false,
-  });
-  assert.equal(outsideEU.accessChoice, 'immediate');
-  assert.equal(outsideEU.consentText, null);
-});
-
-test('all 27 EU member states are in the configured residence group', () => {
-  assert.equal(EU_COUNTRY_CODES.size, 27);
-  assert.ok(EU_COUNTRY_CODES.has('FR'));
-  assert.ok(EU_COUNTRY_CODES.has('DE'));
-  assert.ok(!EU_COUNTRY_CODES.has('CH'));
-  assert.ok(!EU_COUNTRY_CODES.has('GB'));
 });
 
 test('EU immediate access still requires explicit acknowledgement', () => {
   assert.throws(
     () => validateAccessChoice({
       offerKey: 'ebook-idea',
-      residenceCountry: 'DE',
+      residenceCountry: 'EU',
       accessChoice: 'immediate',
       acknowledged: false,
     }),

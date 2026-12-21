@@ -31,15 +31,11 @@ const CHECKOUT_OFFERS = Object.freeze({
   },
 });
 
-const EU_COUNTRY_CODES = new Set([
-  'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR',
-  'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO',
-  'SE', 'SI', 'SK',
-]);
-const ACCESS_CHOICE_VERSION = 'access-choice-v3';
+const EU_RESIDENCE_VALUES = new Set(['FR', 'EU']);
+const ACCESS_CHOICE_VERSION = 'access-choice-v4';
 const IMMEDIATE_ACCESS_CONSENT =
   'Je demande l’accès immédiat aux contenus numériques et renonce expressément au délai légal de rétractation de 14 jours, si le droit français s’applique.';
-const VALID_RESIDENCE_COUNTRIES = new Set([...EU_COUNTRY_CODES, 'CH', 'OTHER']);
+const VALID_RESIDENCE_COUNTRIES = new Set([...EU_RESIDENCE_VALUES, 'CH']);
 const VALID_ACCESS_CHOICES = new Set(['immediate', 'after-14-days']);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -54,7 +50,7 @@ function validateAccessChoice(input = {}) {
   if (!VALID_RESIDENCE_COUNTRIES.has(residenceCountry)) {
     throw Object.assign(new Error('pays_requis'), { statusCode: 400 });
   }
-  const isEUResident = EU_COUNTRY_CODES.has(residenceCountry);
+  const isEUResident = EU_RESIDENCE_VALUES.has(residenceCountry);
   if (!isEUResident && requestedAccessChoice !== 'immediate') {
     throw Object.assign(new Error('choix_delai_reserve_ue'), { statusCode: 400 });
   }
@@ -118,7 +114,7 @@ async function linkChoiceToStripeSession(db, session, product) {
 module.exports = {
   ACCESS_CHOICE_VERSION,
   CHECKOUT_OFFERS,
-  EU_COUNTRY_CODES,
+  EU_RESIDENCE_VALUES,
   IMMEDIATE_ACCESS_CONSENT,
   buildCheckoutUrl,
   linkChoiceToStripeSession,
