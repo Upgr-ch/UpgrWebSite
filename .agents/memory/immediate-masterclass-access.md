@@ -3,8 +3,8 @@ name: Choix d’accès selon la résidence
 description: Règle approuvée pour le délai légal de rétractation et l’accès aux contenus numériques selon la résidence.
 ---
 
-Demander le pays de résidence avant d’afficher un choix de délai. Pour une résidence suisse, donner l’accès immédiatement sans choix de délai. Pour les autres résidences, afficher le choix d’accès immédiat ou après 14 jours ; présenter le délai comme légal lorsqu’il s’applique, notamment si le droit français s’applique.
+Demander le pays de résidence avant d’afficher un choix de délai. Pour une résidence suisse, donner l’accès immédiatement sans choix. Le parcours de 14 jours concerne uniquement les résidents de l’UE auxquels ce droit s’applique et qui choisissent d’attendre. Ceux qui demandent l’accès immédiat renoncent expressément au délai lorsque la loi applicable le prévoit. Ne pas appliquer automatiquement la règle française à tous les pays.
 
-**Why:** l’utilisateur a demandé puis validé le parcours où le pays est demandé d’abord, avec accès immédiat sans choix pour la Suisse et une explication explicite du délai légal de 14 jours.
+**Why:** l’utilisateur a précisé que l’attente de 14 jours concerne uniquement les résidents de l’UE qui choisissent d’attendre, pas les résidents suisses ni les acheteurs qui renoncent au délai.
 
-**How to apply:** afficher d’abord le pays de résidence, masquer le choix pour la Suisse et ne pas affirmer que le droit français régit les autres pays.
+**How to apply:** afficher d’abord le pays de résidence, masquer le choix pour la Suisse et les résidences hors UE, et tenir compte du droit applicable avant d’afficher ou de promettre un délai de rétractation.
