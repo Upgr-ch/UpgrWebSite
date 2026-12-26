@@ -4,9 +4,12 @@ const path = require('path');
 const { Pool } = require('pg');
 const { handleReviewsRequest } = require('./reviews');
 const {
+  ACCESS_DELAY_DAYS,
+  ACCESS_DELAY_TAG,
   ACCESS_CHOICE_VERSION,
   CHECKOUT_OFFERS,
   buildCheckoutUrl,
+  isDelayedAccessChoice,
   linkChoiceToStripeSession,
   validateAccessChoice,
 } = require('./checkout-access');
@@ -47,6 +50,26 @@ async function initDB() {
       stripe_billing_country CHAR(2),
       payment_completed_at TIMESTAMPTZ
     )
+  `);
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS deferred_access_grants (
+      stripe_session_id TEXT PRIMARY KEY,
+      email TEXT NOT NULL,
+      first_name TEXT,
+      last_name TEXT,
+      buyer_tag TEXT NOT NULL,
+      due_at TIMESTAMPTZ NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      attempts INTEGER NOT NULL DEFAULT 0,
+      last_attempt_at TIMESTAMPTZ,
+      granted_at TIMESTAMPTZ,
+      last_error TEXT
+    )
+  `);
+  await db.query(`
+    CREATE INDEX IF NOT EXISTS deferred_access_grants_due_idx
+      ON deferred_access_grants (due_at)
+      WHERE granted_at IS NULL
   `);
   await db.query(`
     DO $$
@@ -375,6 +398,106 @@ async function ajouterContactSystemeIO({ email, prenom, nom, tagName }) {
   return contactId;
 }
 
+async function enregistrerAccesDiffere({ sessionId, email, prenom, nom, buyerTag, paymentCompletedAt }) {
+  const paymentTime = new Date(paymentCompletedAt).getTime();
+  if (!Number.isFinite(paymentTime)) throw new Error('date_paiement_invalide');
+  const dueAt = new Date(paymentTime + ACCESS_DELAY_DAYS * 24 * 60 * 60 * 1000);
+  const result = await db.query(
+    `INSERT INTO deferred_access_grants
+       (stripe_session_id, email, first_name, last_name, buyer_tag, due_at)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (stripe_session_id) DO NOTHING`,
+    [sessionId, email, prenom || null, nom || null, buyerTag, dueAt]
+  );
+  if (result.rowCount === 0) {
+    const existing = await db.query(
+      `SELECT email, buyer_tag
+       FROM deferred_access_grants
+       WHERE stripe_session_id = $1`,
+      [sessionId]
+    );
+    const row = existing.rows && existing.rows[0];
+    if (!row || row.email !== email || row.buyer_tag !== buyerTag) {
+      throw new Error('commande_differee_incoherente');
+    }
+  }
+}
+
+async function traiterAccesDiffereArriveAEcheance() {
+  const client = await db.connect();
+  let jobs = [];
+  try {
+    await client.query('BEGIN');
+    const result = await client.query(
+      `SELECT stripe_session_id, email, first_name, last_name, buyer_tag
+       FROM deferred_access_grants
+       WHERE granted_at IS NULL
+         AND due_at <= NOW()
+         AND (last_attempt_at IS NULL OR last_attempt_at < NOW() - INTERVAL '5 minutes')
+       ORDER BY due_at
+       FOR UPDATE SKIP LOCKED
+       LIMIT 25`
+    );
+    jobs = result.rows || [];
+    if (jobs.length) {
+      await client.query(
+        `UPDATE deferred_access_grants
+         SET attempts = attempts + 1, last_attempt_at = NOW()
+         WHERE stripe_session_id = ANY($1::text[])`,
+        [jobs.map(job => job.stripe_session_id)]
+      );
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  for (const job of jobs) {
+    try {
+      if (!process.env.SYSTEMEIO_API_KEY) throw new Error('systemeio_non_configure');
+      const contactId = await ajouterContactSystemeIO({
+        email: job.email,
+        prenom: job.first_name,
+        nom: job.last_name,
+        tagName: job.buyer_tag,
+      });
+      if (!contactId) throw new Error('tag_acheteur_non_confirme');
+      await db.query(
+        `UPDATE deferred_access_grants
+         SET granted_at = NOW(), last_error = NULL
+         WHERE stripe_session_id = $1`,
+        [job.stripe_session_id]
+      );
+    } catch (error) {
+      await db.query(
+        `UPDATE deferred_access_grants
+         SET last_error = $2
+         WHERE stripe_session_id = $1`,
+        [job.stripe_session_id, String(error.message || error).slice(0, 1000)]
+      );
+      console.error(
+        `Accès différé non attribué pour la session ${job.stripe_session_id}:`,
+        error.message
+      );
+    }
+  }
+}
+
+function demarrerTraitementAccesDiffere() {
+  const timer = setInterval(() => {
+    traiterAccesDiffereArriveAEcheance().catch(error => {
+      console.error('Traitement des accès différés impossible :', error.message);
+    });
+  }, 60 * 1000);
+  timer.unref();
+  dbReady.then(() => traiterAccesDiffereArriveAEcheance()).catch(error => {
+    console.error('Démarrage des accès différés impossible :', error.message);
+  });
+}
+
 // ── Traitement webhook Stripe ─────────────────────────────────────────────────
 async function traiterWebhookStripe(rawBody, signature) {
   const crypto = require('crypto');
@@ -421,9 +544,10 @@ async function traiterWebhookStripe(rawBody, signature) {
   }
 
   await dbReady;
+  let linkedChoice = null;
   if (session.client_reference_id) {
-    const choiceLinked = await linkChoiceToStripeSession(db, session, produit);
-    if (!choiceLinked) {
+    linkedChoice = await linkChoiceToStripeSession(db, session, produit);
+    if (!linkedChoice) {
       console.warn('Choix d’accès non associé à la session Stripe :', session.id);
     }
   }
@@ -447,6 +571,24 @@ async function traiterWebhookStripe(rawBody, signature) {
   // Les paiements de test ne doivent jamais déclencher d'e-mail réel via Systeme.io.
   if (STRIPE_TEST_MODE) {
     console.log('Mode test Stripe : aucun tag Systeme.io ni e-mail réel déclenché.');
+  } else if (isDelayedAccessChoice(linkedChoice)) {
+    await enregistrerAccesDiffere({
+      sessionId: session.id,
+      email,
+      prenom,
+      nom,
+      buyerTag: produit.tag,
+      paymentCompletedAt: linkedChoice.paymentCompletedAt,
+    });
+    await ajouterContactSystemeIO({
+      email,
+      prenom,
+      nom,
+      tagName: ACCESS_DELAY_TAG,
+    });
+    console.log(
+      `   → Tag Systeme.io "${ACCESS_DELAY_TAG}" appliqué; tag acheteur prévu après ${ACCESS_DELAY_DAYS} jours`
+    );
   } else {
     // 2. Ajouter le contact + tag dans Systeme.io → déclenche l'automation
     await ajouterContactSystemeIO({ email, prenom, nom, tagName: produit.tag });
@@ -1127,6 +1269,7 @@ filtrer();
   });
 }).listen(PORT, HOST, () => {
   console.log(`Serving on http://${HOST}:${PORT}`);
+  demarrerTraitementAccesDiffere();
   if (!stripeSecretKey())     console.warn(`⚠️  ${STRIPE_TEST_MODE ? 'STRIPE_TEST_SECRET_KEY' : 'STRIPE_SECRET_KEY'} non défini — Stripe inactif`);
   if (!stripeWebhookSecret()) console.warn(`⚠️  ${STRIPE_TEST_MODE ? 'STRIPE_TEST_WEBHOOK_SECRET' : 'STRIPE_WEBHOOK_SECRET'} non défini — webhook inactif`);
   if (!process.env.SYSTEMEIO_API_KEY)     console.warn('⚠️  SYSTEMEIO_API_KEY non défini — Systeme.io inactif');

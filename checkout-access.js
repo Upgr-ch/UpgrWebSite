@@ -32,6 +32,8 @@ const CHECKOUT_OFFERS = Object.freeze({
 });
 
 const EU_RESIDENCE_VALUES = new Set(['FR', 'EU']);
+const ACCESS_DELAY_TAG = 'Accès différé 14 jours';
+const ACCESS_DELAY_DAYS = 14;
 const ACCESS_CHOICE_VERSION = 'access-choice-v4';
 const IMMEDIATE_ACCESS_CONSENT =
   'Je demande l’accès immédiat aux contenus numériques et renonce expressément au délai légal de rétractation de 14 jours, si le droit français s’applique.';
@@ -85,38 +87,72 @@ function buildCheckoutUrl(offerKey, choiceId) {
 async function linkChoiceToStripeSession(db, session, product) {
   const choiceId = String(session && session.client_reference_id || '');
   const sessionId = String(session && session.id || '');
-  if (!UUID_PATTERN.test(choiceId) || !sessionId) return false;
+  if (!UUID_PATTERN.test(choiceId) || !sessionId) return null;
 
   const choiceResult = await db.query(
-    `SELECT offer_key
+    `SELECT id, offer_key, residence_country, access_choice, stripe_session_id, payment_completed_at
      FROM checkout_access_choices
-     WHERE id = $1 AND stripe_session_id IS NULL`,
+     WHERE id = $1`,
     [choiceId]
   );
-  const offer = CHECKOUT_OFFERS[choiceResult.rows && choiceResult.rows[0] && choiceResult.rows[0].offer_key];
-  if (!offer || !product || offer.paymentTag !== product.tag) return false;
+  let choice = choiceResult.rows && choiceResult.rows[0];
+  const offer = CHECKOUT_OFFERS[choice && choice.offer_key];
+  if (!offer || !product || offer.paymentTag !== product.tag) return null;
+  if (choice.stripe_session_id && choice.stripe_session_id !== sessionId) return null;
 
-  const billingCountry = String(
-    session.customer_details && session.customer_details.address &&
-    session.customer_details.address.country || ''
-  ).toUpperCase() || null;
-  const result = await db.query(
-    `UPDATE checkout_access_choices
-     SET stripe_session_id = $2,
-         stripe_billing_country = $3,
-         payment_completed_at = NOW()
-     WHERE id = $1 AND stripe_session_id IS NULL`,
-    [choiceId, sessionId, billingCountry]
+  if (!choice.stripe_session_id) {
+    const billingCountry = String(
+      session.customer_details && session.customer_details.address &&
+      session.customer_details.address.country || ''
+    ).toUpperCase() || null;
+    const result = await db.query(
+      `UPDATE checkout_access_choices
+       SET stripe_session_id = $2,
+           stripe_billing_country = $3,
+           payment_completed_at = NOW()
+       WHERE id = $1 AND stripe_session_id IS NULL
+       RETURNING id, offer_key, residence_country, access_choice, stripe_session_id, payment_completed_at`,
+      [choiceId, sessionId, billingCountry]
+    );
+    choice = result.rows && result.rows[0];
+    if (!choice) {
+      const retry = await db.query(
+        `SELECT id, offer_key, residence_country, access_choice, stripe_session_id, payment_completed_at
+         FROM checkout_access_choices
+         WHERE id = $1 AND stripe_session_id = $2`,
+        [choiceId, sessionId]
+      );
+      choice = retry.rows && retry.rows[0];
+    }
+  }
+
+  if (!choice) return null;
+  return {
+    offerKey: choice.offer_key,
+    residenceCountry: choice.residence_country,
+    accessChoice: choice.access_choice,
+    stripeSessionId: choice.stripe_session_id,
+    paymentCompletedAt: choice.payment_completed_at,
+  };
+}
+
+function isDelayedAccessChoice(choice) {
+  return Boolean(
+    choice &&
+    EU_RESIDENCE_VALUES.has(choice.residenceCountry || choice.residence_country) &&
+    (choice.accessChoice || choice.access_choice) === 'after-14-days'
   );
-  return result.rowCount === 1;
 }
 
 module.exports = {
+  ACCESS_DELAY_DAYS,
+  ACCESS_DELAY_TAG,
   ACCESS_CHOICE_VERSION,
   CHECKOUT_OFFERS,
   EU_RESIDENCE_VALUES,
   IMMEDIATE_ACCESS_CONSENT,
   buildCheckoutUrl,
+  isDelayedAccessChoice,
   linkChoiceToStripeSession,
   validateAccessChoice,
 };

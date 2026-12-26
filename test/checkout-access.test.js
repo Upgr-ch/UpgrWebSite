@@ -3,11 +3,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {
+  ACCESS_DELAY_DAYS,
+  ACCESS_DELAY_TAG,
   ACCESS_CHOICE_VERSION,
   CHECKOUT_OFFERS,
   EU_RESIDENCE_VALUES,
   IMMEDIATE_ACCESS_CONSENT,
   buildCheckoutUrl,
+  isDelayedAccessChoice,
   linkChoiceToStripeSession,
   validateAccessChoice,
 } = require('../checkout-access');
@@ -96,6 +99,15 @@ test('delayed access is accepted without recording an immediate-access waiver', 
   assert.equal(choice.consentText, null);
 });
 
+test('one shared delay tag covers the packs and ebooks for 14 days', () => {
+  assert.equal(ACCESS_DELAY_TAG, 'Accès différé 14 jours');
+  assert.equal(ACCESS_DELAY_DAYS, 14);
+  assert.equal(isDelayedAccessChoice({ residenceCountry: 'FR', accessChoice: 'after-14-days' }), true);
+  assert.equal(isDelayedAccessChoice({ residenceCountry: 'EU', accessChoice: 'after-14-days' }), true);
+  assert.equal(isDelayedAccessChoice({ residenceCountry: 'CH', accessChoice: 'after-14-days' }), false);
+  assert.equal(isDelayedAccessChoice({ residenceCountry: 'FR', accessChoice: 'immediate' }), false);
+});
+
 test('Swiss residents receive immediate access without a delay choice or waiver', () => {
   const choice = validateAccessChoice({
     offerKey: 'ebook-idea',
@@ -150,8 +162,30 @@ test('completed Stripe session is linked to the matching choice record', async (
   const linked = await linkChoiceToStripeSession({
     async query(sql, params) {
       queries.push({ sql, params });
-      if (/SELECT offer_key/.test(sql)) return { rowCount: 1, rows: [{ offer_key: 'pack-complete' }] };
-      return { rowCount: 1, rows: [] };
+      if (/SELECT id, offer_key/.test(sql)) {
+        return {
+          rowCount: 1,
+          rows: [{
+            id: choiceId,
+            offer_key: 'pack-complete',
+            residence_country: 'FR',
+            access_choice: 'after-14-days',
+            stripe_session_id: null,
+            payment_completed_at: null,
+          }],
+        };
+      }
+      return {
+        rowCount: 1,
+        rows: [{
+          id: choiceId,
+          offer_key: 'pack-complete',
+          residence_country: 'FR',
+          access_choice: 'after-14-days',
+          stripe_session_id: 'cs_test_example',
+          payment_completed_at: '2026-12-26T10:00:00.000Z',
+        }],
+      };
     },
   }, {
     id: 'cs_test_example',
@@ -159,8 +193,10 @@ test('completed Stripe session is linked to the matching choice record', async (
     customer_details: { address: { country: 'FR' } },
   }, { tag: 'Pack Complet-Acheteur' });
 
-  assert.equal(linked, true);
-  assert.match(queries[0].sql, /SELECT offer_key/);
+  assert.equal(linked.accessChoice, 'after-14-days');
+  assert.equal(linked.residenceCountry, 'FR');
+  assert.equal(linked.stripeSessionId, 'cs_test_example');
+  assert.match(queries[0].sql, /SELECT id, offer_key/);
   assert.match(queries[1].sql, /UPDATE checkout_access_choices/);
   assert.deepEqual(queries[1].params, [choiceId, 'cs_test_example', 'FR']);
 });
@@ -168,24 +204,58 @@ test('completed Stripe session is linked to the matching choice record', async (
 test('unknown or already linked choice IDs do not overwrite a record', async () => {
   const linked = await linkChoiceToStripeSession({
     async query(sql) {
-      if (/SELECT offer_key/.test(sql)) return { rowCount: 0, rows: [] };
+      if (/SELECT id, offer_key/.test(sql)) return { rowCount: 0, rows: [] };
       return { rowCount: 0, rows: [] };
     },
   }, {
     id: 'cs_test_example',
     client_reference_id: '7696b93e-74c8-4bb7-9118-48c18f4ec845',
   }, { tag: 'Pack Complet-Acheteur' });
-  assert.equal(linked, false);
+  assert.equal(linked, null);
 });
 
 test('a choice cannot be linked to a different product payment', async () => {
   const linked = await linkChoiceToStripeSession({
-    async query() {
-      return { rowCount: 1, rows: [{ offer_key: 'pack-complete' }] };
+    async query(sql) {
+      if (/SELECT id, offer_key/.test(sql)) {
+        return {
+          rowCount: 1,
+          rows: [{
+            offer_key: 'pack-complete',
+            residence_country: 'FR',
+            access_choice: 'after-14-days',
+            stripe_session_id: null,
+          }],
+        };
+      }
+      throw new Error('a mismatched product must not be linked');
     },
   }, {
     id: 'cs_test_example',
     client_reference_id: '7696b93e-74c8-4bb7-9118-48c18f4ec845',
   }, { tag: 'Pack Découverte-Acheteur' });
-  assert.equal(linked, false);
+  assert.equal(linked, null);
+});
+
+test('a duplicate Stripe webhook can retrieve the same delayed choice', async () => {
+  const linked = await linkChoiceToStripeSession({
+    async query() {
+      return {
+        rowCount: 1,
+        rows: [{
+          offer_key: 'ebook-idea',
+          residence_country: 'EU',
+          access_choice: 'after-14-days',
+          stripe_session_id: 'cs_test_example',
+          payment_completed_at: '2026-12-26T10:00:00.000Z',
+        }],
+      };
+    },
+  }, {
+    id: 'cs_test_example',
+    client_reference_id: '7696b93e-74c8-4bb7-9118-48c18f4ec845',
+  }, { tag: "De l'Idée au Plan- Acheteur" });
+
+  assert.equal(linked.accessChoice, 'after-14-days');
+  assert.equal(linked.stripeSessionId, 'cs_test_example');
 });
