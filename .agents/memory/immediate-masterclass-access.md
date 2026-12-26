@@ -9,7 +9,7 @@ L’utilisateur indique ne pas avoir de clients hors UE.
 
 Systeme.io délivre l’accès aux formations. L’utilisateur génère et envoie lui-même les accès aux e-books.
 
-Pour les acheteurs des Packs Découverte et Complet qui choisissent d’attendre, utiliser le tag Systeme.io existant renommé « Accès différé 14 jours ». Ne pas créer de tag distinct par pack ni renommer les tags d’acheteur.
+Pour les acheteurs UE des Packs Découverte, Complet et des e-books qui choisissent d’attendre, utiliser le tag Systeme.io existant renommé « Accès différé 14 jours ». Ne pas créer de tag distinct par produit ni renommer les tags d’acheteur.
 
 **Why:** l’utilisateur a demandé les choix simplifiés « France / UE / Suisse » et a refusé une option hors UE; l’attente ne concerne que les résidents UE qui la choisissent.
 
@@ -19,6 +19,6 @@ Pour les acheteurs des Packs Découverte et Complet qui choisissent d’attendre
 
 **How to apply:** traiter séparément le délai des formations dans Systeme.io et la date d’envoi des e-books par l’utilisateur.
 
-**Why:** l’utilisateur a demandé un seul tag d’attente commun aux deux packs et a autorisé le renommage du tag existant.
+**Why:** l’utilisateur a demandé un seul tag d’attente commun aux deux packs et aux e-books, et a autorisé le renommage du tag existant.
 
-**How to apply:** ajouter ce tag à l’achat pour les clients UE qui attendent, puis ajouter le tag d’acheteur correspondant au pack à l’échéance.
+**How to apply:** utiliser ce tag à l’achat pour les clients UE qui attendent; distinguer ensuite l’accès aux formations de la remise manuelle des e-books, et vérifier les campagnes d’e-mails reliées aux tags d’acheteur avant de les déclencher.
