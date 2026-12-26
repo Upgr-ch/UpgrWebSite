@@ -7,6 +7,12 @@ Demander la résidence avec trois choix : France, autre pays de l’UE, Suisse. 
 
 L’utilisateur indique ne pas avoir de clients hors UE.
 
+Systeme.io délivre l’accès aux formations. L’utilisateur génère et envoie lui-même les accès aux e-books.
+
 **Why:** l’utilisateur a demandé les choix simplifiés « France / UE / Suisse » et a refusé une option hors UE; l’attente ne concerne que les résidents UE qui la choisissent.
 
 **How to apply:** afficher d’abord la catégorie de résidence, masquer le choix pour la Suisse et tenir compte du droit applicable avant d’afficher ou de promettre un délai de rétractation.
+
+**Why:** l’utilisateur a précisé que Systeme.io gère l’accès aux formations, tandis qu’il gère lui-même les accès aux e-books.
+
+**How to apply:** traiter séparément le délai des formations dans Systeme.io et la date d’envoi des e-books par l’utilisateur.
