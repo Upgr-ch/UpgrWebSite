@@ -4,6 +4,12 @@ const path = require('path');
 const { Pool } = require('pg');
 const { handleReviewsRequest } = require('./reviews');
 const {
+  isFullyRefundedCharge,
+  markFullRefundAndCancelScheduledAccess,
+  stripeObjectId,
+  subscriptionIdFromInvoice,
+} = require('./deferred-access');
+const {
   ACCESS_DELAY_DAYS,
   ACCESS_DELAY_TAG,
   ACCESS_CHOICE_VERSION,
@@ -59,17 +65,46 @@ async function initDB() {
       last_name TEXT,
       buyer_tag TEXT NOT NULL,
       due_at TIMESTAMPTZ NOT NULL,
+      stripe_payment_intent_id TEXT,
+      stripe_subscription_id TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       attempts INTEGER NOT NULL DEFAULT 0,
       last_attempt_at TIMESTAMPTZ,
       granted_at TIMESTAMPTZ,
-      last_error TEXT
+      last_error TEXT,
+      cancelled_at TIMESTAMPTZ,
+      cancellation_reason TEXT
+    )
+  `);
+  await db.query(`
+    ALTER TABLE deferred_access_grants
+      ADD COLUMN IF NOT EXISTS stripe_payment_intent_id TEXT,
+      ADD COLUMN IF NOT EXISTS stripe_subscription_id TEXT,
+      ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS cancellation_reason TEXT
+  `);
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS deferred_access_refunds (
+      stripe_charge_id TEXT PRIMARY KEY,
+      stripe_payment_intent_id TEXT,
+      stripe_subscription_id TEXT,
+      refunded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
   await db.query(`
     CREATE INDEX IF NOT EXISTS deferred_access_grants_due_idx
       ON deferred_access_grants (due_at)
-      WHERE granted_at IS NULL
+      WHERE granted_at IS NULL AND cancelled_at IS NULL
+  `);
+  await db.query(`
+    CREATE INDEX IF NOT EXISTS deferred_access_grants_payment_intent_idx
+      ON deferred_access_grants (stripe_payment_intent_id)
+      WHERE stripe_payment_intent_id IS NOT NULL AND granted_at IS NULL AND cancelled_at IS NULL
+  `);
+  await db.query(`
+    CREATE INDEX IF NOT EXISTS deferred_access_grants_subscription_idx
+      ON deferred_access_grants (stripe_subscription_id)
+      WHERE stripe_subscription_id IS NOT NULL AND granted_at IS NULL AND cancelled_at IS NULL
   `);
   await db.query(`
     DO $$
@@ -398,16 +433,35 @@ async function ajouterContactSystemeIO({ email, prenom, nom, tagName }) {
   return contactId;
 }
 
-async function enregistrerAccesDiffere({ sessionId, email, prenom, nom, buyerTag, paymentCompletedAt }) {
+async function enregistrerAccesDiffere({
+  sessionId,
+  email,
+  prenom,
+  nom,
+  buyerTag,
+  paymentCompletedAt,
+  paymentIntentId,
+  subscriptionId,
+}) {
   const paymentTime = new Date(paymentCompletedAt).getTime();
   if (!Number.isFinite(paymentTime)) throw new Error('date_paiement_invalide');
   const dueAt = new Date(paymentTime + ACCESS_DELAY_DAYS * 24 * 60 * 60 * 1000);
   const result = await db.query(
     `INSERT INTO deferred_access_grants
-       (stripe_session_id, email, first_name, last_name, buyer_tag, due_at)
-     VALUES ($1, $2, $3, $4, $5, $6)
+       (stripe_session_id, email, first_name, last_name, buyer_tag, due_at,
+        stripe_payment_intent_id, stripe_subscription_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      ON CONFLICT (stripe_session_id) DO NOTHING`,
-    [sessionId, email, prenom || null, nom || null, buyerTag, dueAt]
+    [
+      sessionId,
+      email,
+      prenom || null,
+      nom || null,
+      buyerTag,
+      dueAt,
+      paymentIntentId || null,
+      subscriptionId || null,
+    ]
   );
   if (result.rowCount === 0) {
     const existing = await db.query(
@@ -421,6 +475,23 @@ async function enregistrerAccesDiffere({ sessionId, email, prenom, nom, buyerTag
       throw new Error('commande_differee_incoherente');
     }
   }
+
+  await db.query(
+    `UPDATE deferred_access_grants AS grant_row
+     SET cancelled_at = COALESCE(grant_row.cancelled_at, NOW()),
+         cancellation_reason = COALESCE(grant_row.cancellation_reason, 'stripe_full_refund')
+     WHERE grant_row.stripe_session_id = $1
+       AND grant_row.granted_at IS NULL
+       AND EXISTS (
+         SELECT 1
+         FROM deferred_access_refunds AS refund_row
+         WHERE (grant_row.stripe_payment_intent_id IS NOT NULL
+                AND refund_row.stripe_payment_intent_id = grant_row.stripe_payment_intent_id)
+            OR (grant_row.stripe_subscription_id IS NOT NULL
+                AND refund_row.stripe_subscription_id = grant_row.stripe_subscription_id)
+       )`,
+    [sessionId]
+  );
 }
 
 async function traiterAccesDiffereArriveAEcheance() {
@@ -432,6 +503,7 @@ async function traiterAccesDiffereArriveAEcheance() {
       `SELECT stripe_session_id, email, first_name, last_name, buyer_tag
        FROM deferred_access_grants
        WHERE granted_at IS NULL
+         AND cancelled_at IS NULL
          AND due_at <= NOW()
          AND (last_attempt_at IS NULL OR last_attempt_at < NOW() - INTERVAL '5 minutes')
        ORDER BY due_at
@@ -443,7 +515,8 @@ async function traiterAccesDiffereArriveAEcheance() {
       await client.query(
         `UPDATE deferred_access_grants
          SET attempts = attempts + 1, last_attempt_at = NOW()
-         WHERE stripe_session_id = ANY($1::text[])`,
+       WHERE stripe_session_id = ANY($1::text[])
+         AND cancelled_at IS NULL`,
         [jobs.map(job => job.stripe_session_id)]
       );
     }
@@ -457,6 +530,15 @@ async function traiterAccesDiffereArriveAEcheance() {
 
   for (const job of jobs) {
     try {
+      const pending = await db.query(
+        `SELECT 1
+         FROM deferred_access_grants
+         WHERE stripe_session_id = $1
+           AND granted_at IS NULL
+           AND cancelled_at IS NULL`,
+        [job.stripe_session_id]
+      );
+      if (!pending.rowCount) continue;
       if (!process.env.SYSTEMEIO_API_KEY) throw new Error('systemeio_non_configure');
       const contactId = await ajouterContactSystemeIO({
         email: job.email,
@@ -468,7 +550,8 @@ async function traiterAccesDiffereArriveAEcheance() {
       await db.query(
         `UPDATE deferred_access_grants
          SET granted_at = NOW(), last_error = NULL
-         WHERE stripe_session_id = $1`,
+         WHERE stripe_session_id = $1
+           AND cancelled_at IS NULL`,
         [job.stripe_session_id]
       );
     } catch (error) {
@@ -519,6 +602,34 @@ async function traiterWebhookStripe(rawBody, signature) {
   } catch (err) {
     console.error('Webhook signature invalide :', err.message);
     throw new Error('signature_invalide');
+  }
+
+  if (event.type === 'charge.refunded') {
+    const charge = event.data && event.data.object;
+    if (!isFullyRefundedCharge(charge)) return;
+
+    await dbReady;
+    const paymentIntentId = stripeObjectId(charge.payment_intent);
+    let subscriptionId = stripeObjectId(charge.subscription);
+    const invoiceId = stripeObjectId(charge.invoice);
+    if (invoiceId && !subscriptionId) {
+      const key = stripeSecretKey();
+      if (!key) throw new Error('cle_stripe_absente_pour_verifier_le_remboursement');
+      const Stripe = require('stripe');
+      const stripe = new Stripe(key);
+      const invoice = await stripe.invoices.retrieve(invoiceId);
+      subscriptionId = subscriptionIdFromInvoice(invoice);
+    }
+
+    const result = await markFullRefundAndCancelScheduledAccess(db, {
+      chargeId: stripeObjectId(charge.id),
+      paymentIntentId,
+      subscriptionId,
+    });
+    console.log(
+      `[webhook] remboursement Stripe complet enregistré; ${result.cancelledCount} accès différé(s) annulé(s)`
+    );
+    return;
   }
 
   if (event.type !== 'checkout.session.completed') return;
@@ -579,6 +690,8 @@ async function traiterWebhookStripe(rawBody, signature) {
       nom,
       buyerTag: produit.tag,
       paymentCompletedAt: linkedChoice.paymentCompletedAt,
+      paymentIntentId: stripeObjectId(session.payment_intent),
+      subscriptionId: stripeObjectId(session.subscription),
     });
     await ajouterContactSystemeIO({
       email,
